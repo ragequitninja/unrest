@@ -1,0 +1,16 @@
+
+snapshot 162a77ac of [/mnt/user/src4] at 2026-11-27 21:17:33.167658 +0000 UTC by owner@nas
+  copy started, this may take a while...
+  copy 167 blobs with disk size 171.679 MiB in 12 packfiles
+[0:00] 0.00%  0 / 12 packs copied
+[0:00] 16.67%  2 / 12 packs copied
+[0:00] 25.00%  3 / 12 packs copied
+[0:00] 41.67%  5 / 12 packs copied
+[0:00] 50.00%  6 / 12 packs copied
+[0:00] 58.33%  7 / 12 packs copied
+[0:00] 66.67%  8 / 12 packs copied
+[0:00] 75.00%  9 / 12 packs copied
+[0:00] 83.33%  10 / 12 packs copied
+[0:00] 91.67%  11 / 12 packs copied
+[0:00] 100.00%  12 / 12 packs copied
+snapshot 4dd8b559 saved, copied from source snapshot 162a77ac

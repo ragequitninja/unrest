@@ -1,0 +1,5 @@
+src-missing does not exist, skipping
+{"message_type":"error","error":{"message":"openfile for readdirnames failed: open /mnt/user/src7/locked: permission denied"},"during":"scan","item":"/mnt/user/src7/locked"}
+{"message_type":"error","error":{"message":"openfile for readdirnames failed: open src7/locked: permission denied"},"during":"archival","item":"src7/locked"}
+{"message_type":"error","error":{"message":"/mnt/user/src7/secret.txt: open src7/secret.txt: permission denied"},"during":"archival","item":"/mnt/user/src7/secret.txt"}
+{"message_type":"exit_error","code":3,"message":"Warning: at least one source file could not be read"}

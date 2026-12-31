@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin>
+  <Name>unrest</Name>
+  <PluginURL>https://github.com/ragequitninja/unrest/releases/latest/download/unrest.plg</PluginURL>
+  <PluginAuthor>RageQuitNinja</PluginAuthor>
+  <Support>https://github.com/ragequitninja/unrest/issues</Support>
+  <Project>https://github.com/ragequitninja/unrest</Project>
+  <Overview>Backs up this server's settings, Docker containers and shares with restic. Everything is encrypted before it leaves the server and only what changed is sent, to a disk, S3 storage such as Backblaze B2, or a server over SSH. Containers are stopped while their appdata is read and started again. Restore a file, a whole container or the boot device from the webGui, or open the backups on any computer with restic itself.</Overview>
+  <Category>Backup: Tools:Utilities</Category>
+  <Icon>https://raw.githubusercontent.com/ragequitninja/unrest/main/plugin/images/icon.png</Icon>
+  <ReadMe>https://raw.githubusercontent.com/ragequitninja/unrest/main/docs/README.md</ReadMe>
+  <MinVer>7.2.0</MinVer>
+</Plugin>

@@ -1,0 +1,6 @@
+{"message_type":"error","error":{"message":"mkdir /mnt/user/rout/src/sub/deep: permission denied"},"during":"restore","item":"/src/sub/deep"}
+{"message_type":"error","error":{"message":"mkdir /mnt/user/rout/src/sub/deep: permission denied"},"during":"restore","item":"/src/sub/deep/d.txt"}
+{"message_type":"error","error":{"message":"chmod /mnt/user/rout/src/sub/s.txt: no such file or directory"},"during":"restore","item":"/src/sub/s.txt"}
+{"message_type":"error","error":{"message":"lchown /mnt/user/rout/src/sub/deep: no such file or directory"},"during":"restore","item":"/src/sub/deep"}
+{"message_type":"error","error":{"message":"lchown /mnt/user/rout/src/sub/s.txt: no such file or directory"},"during":"restore","item":"/src/sub/s.txt"}
+{"message_type":"exit_error","code":1,"message":"Fatal: There were 5 errors"}

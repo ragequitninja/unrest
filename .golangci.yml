@@ -1,0 +1,17 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - misspell
+  settings:
+    staticcheck:
+      # ST1005 takes Docker for a word that shouldn't have its capital.
+      checks: [all, -ST1000, -ST1003, -ST1005, -ST1016, -ST1020, -ST1021, -ST1022]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ragequitninja/unrest

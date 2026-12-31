@@ -1,0 +1,9 @@
+Stat(<config/>) returned error, retrying after 717.376011ms: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 1.369695597s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 2.236768965s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 9.272181082s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 20.135787717s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 19.149484813s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+Stat(<config/>) returned error, retrying after 1m3.436334627s: Stat: Get "https://nonexistent-host.invalid/bucket/?location=": dial tcp: lookup nonexistent-host.invalid: no such host
+signal interrupt received, cleaning up 
+{"message_type":"exit_error","code":130,"message":"Fatal: unable to open config file: context canceled\ns3:https://nonexistent-host.invalid/bucket/folder"}

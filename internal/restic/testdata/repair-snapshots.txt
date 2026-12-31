@@ -1,0 +1,19 @@
+removed unreadable snapshot 59893e1b2eb4ec895e098b4003f5419e1715ba77b99085d9548b46777c1b3997
+
+modified 1 snapshots
+
+snapshot 59893e1b of [/mnt/user/src/onlyA.txt] at 2026-11-27 21:48:09.137751 +0000 UTC by owner@tower
+
+snapshot d0f307bf of [/mnt/user/src] at 2026-11-27 21:48:06.712017 +0000 UTC by owner@tower
+  file "/src/f4.bin": removed missing content
+  file "/src/f5.bin": removed missing content
+  file "/src/f6.bin": removed missing content
+  dir "/src/sub": replaced with empty directory
+saved new snapshot b3d9eedd
+removed old snapshot d0f307bf
+
+snapshot 6788f934 of [/mnt/user/src] at 2026-11-27 21:48:05.785316 +0000 UTC by owner@tower
+  dir "/": not readable
+removed empty snapshot 6788f934
+
+modified 2 snapshots

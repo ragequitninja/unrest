@@ -1,0 +1,3752 @@
+openapi: 3.0.3
+info:
+  title: Unraid backups
+  version: 0.1.0
+  description: |
+    Contract of the backup daemon: backups of this server's settings, its
+    Docker containers and its shares and folders to destinations (a disk on
+    this server, S3 storage, a server over SSH), copies of them from one
+    destination to another, and getting things back.
+
+    A destination is one restic repository with its own recovery key. A
+    backup is a job: what it includes, the one destination it goes to, when
+    it runs and how long its backups are kept. A copy is a job too: it
+    sends the backups on one destination to another. Everything that shows
+    in Activity (a backup, a copy, a tidy-up, a check, a restore) is a Run,
+    one at a time, the rest waiting in a queue. Operations are for work
+    tied to the caller's screen: testing a destination, searching,
+    measuring a folder.
+
+    Sizes are in bytes, durations in seconds, times RFC 3339 in UTC. The
+    daemon sends data and the page words it, except what it also says in a
+    notification: what needs attention, a run's failure, a problem's detail.
+
+    The daemon listens on a socket only root can open; whoever is in front
+    of it signs people in. An operation marked x-secret answers a secret,
+    or files that can hold one. It is refused unless the request has the
+    header X-Token-Checked: 1, which the page's shim sets on a POST whose
+    CSRF token the webGui has checked.
+
+    While the array is stopped, settings, destinations, backups and copies
+    can be read and changed, and nothing runs. Activity is empty, since the
+    history is on a pool, and sizes and last runs are left out.
+
+    Events are pushed, not streamed from here: each is an Event, published
+    as JSON to the page's nchan channel. The schemas marked x-event-type
+    are their payloads.
+tags:
+  - name: status
+    description: Whether this server is protected, and what needs attention.
+  - name: settings
+    description: What is set once for the whole server.
+  - name: destinations
+    description: Where backups go, each with its own recovery key.
+  - name: backups
+    description: Backup jobs, each with what it includes, where it goes, when and for how long.
+  - name: copies
+    description: Copy jobs, sending backups from one destination to another.
+  - name: apps
+    description: Docker's containers and stacks, as a backup sees them.
+  - name: folders
+    description: The folders a backup can include, and the folder picker.
+  - name: runs
+    description: What runs now and what waits.
+  - name: activity
+    description: Finished runs and their details.
+  - name: restore
+    description: Getting files, an app or a server's settings back.
+  - name: operations
+    description: Slow work tied to a screen.
+  - name: array
+    description: What the webGui's event scripts report.
+paths:
+  /v1/status:
+    get:
+      operationId: GetStatus
+      summary: Show whether this server is protected
+      description: For the Overview, and for what the other tabs need to know of the array and of Docker.
+      tags: [status]
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/settings:
+    get:
+      operationId: GetSettings
+      summary: Show the settings
+      tags: [settings]
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: PutSettings
+      summary: Save the settings
+      description: Saves every section at once. A run already going keeps what it started with; the next one uses them.
+      tags: [settings]
+      requestBody:
+        description: Every setting.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/settings/data-folder:
+    get:
+      operationId: GetDataFolder
+      summary: Show where the history is kept
+      tags: [settings]
+      responses:
+        "200":
+          description: The data folder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataFolder"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: PutDataFolder
+      summary: Move the history to another folder
+      description: |
+        The history moves with it, and the folder is made if it isn't there.
+        Refused while the array is stopped or something runs, and for a
+        folder that isn't on a pool or a disk of this server.
+      tags: [settings]
+      requestBody:
+        description: The folder.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataFolderInput"
+      responses:
+        "200":
+          description: Moved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataFolder"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/settings/pause:
+    post:
+      operationId: PauseBackups
+      summary: Pause every backup and copy
+      description: Nothing runs on schedule until ResumeBackups, across restarts. Running by hand still works, and a run already going carries on.
+      tags: [settings]
+      responses:
+        "200":
+          description: Paused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/settings/resume:
+    post:
+      operationId: ResumeBackups
+      summary: Resume backups and copies
+      description: The schedule runs again. A job whose time passed while paused runs now if catch_up is on.
+      tags: [settings]
+      responses:
+        "200":
+          description: Resumed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/settings/tidy:
+    post:
+      operationId: TidyDestinations
+      summary: Tidy up every destination now
+      description: Queues a tidy-up of each destination, one after another, as the schedule would.
+      tags: [settings]
+      responses:
+        "200":
+          description: The runs queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations:
+    get:
+      operationId: ListDestinations
+      summary: List the destinations
+      tags: [destinations]
+      responses:
+        "200":
+          description: The destinations, in the order they were added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: CreateDestination
+      x-secret: true
+      summary: Add a destination
+      description: |
+        Without recovery_key, a new backup there: the daemon makes a recovery
+        key and returns it this once. The destination is not_confirmed, and
+        nothing is written to it and no job uses it until ConfirmRecoveryKey.
+        With recovery_key, connects to the backup already there; a key that
+        doesn't open it is refused. Run TestNewDestination first: a
+        fingerprint the owner hasn't trusted is refused here too.
+      tags: [destinations]
+      requestBody:
+        description: The destination, with its recovery key to connect to a backup already there.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDestination"
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationCreated"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/test:
+    post:
+      operationId: TestNewDestination
+      summary: Test a destination's details before they are saved
+      description: |
+        Connects, signs in (installing this server's SSH key first when a
+        password is given), writes a test file and reads it back, and looks
+        for a backup already there, with the extra options. Progress is 250
+        per step done, its message the step under way. An SSH server or a
+        certificate not trusted yet stops it: it succeeds with trust in its
+        result, and is run again with that fingerprint once the owner trusts
+        it. Its result is a DestinationTestResult; a failure's detail says
+        what went wrong in the owner's words.
+      tags: [destinations]
+      x-operation-kind: destination.test
+      requestBody:
+        description: The destination's details, saved or not.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestinationTest"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/open:
+    post:
+      operationId: OpenDestination
+      summary: Look at the backups at a destination before connecting to it
+      description: |
+        Opens the backups already there with their recovery key and lists
+        them, saving nothing. A key that doesn't open them fails it. Its
+        result is an OpenedDestination. CreateDestination with the same
+        details and key then connects.
+      tags: [destinations]
+      x-operation-kind: destination.open
+      requestBody:
+        description: The details that were tested, with the recovery key.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDestination"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/ssh-key:
+    get:
+      operationId: GetSSHKey
+      summary: Show this server's SSH key
+      description: The public key this server signs in to SSH destinations with, made on first use.
+      tags: [destinations]
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SSHKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    get:
+      operationId: GetDestination
+      summary: Show a destination
+      tags: [destinations]
+      responses:
+        "200":
+          description: The destination.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Destination"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: UpdateDestination
+      summary: Change a destination
+      description: |
+        Its name, its login and its advanced options; its kind and where it
+        is stay. A secret left out is kept. Pack size and compression apply
+        to what is stored from now on. One that couldn't be reached and
+        works with the new details runs what waited for it.
+      tags: [destinations]
+      requestBody:
+        description: Its details, a secret left out to keep it.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestinationInput"
+      responses:
+        "200":
+          description: The destination.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Destination"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: RemoveDestination
+      summary: Remove a destination
+      description: |
+        The backups that go there have no destination until the owner
+        chooses one, and copies from or to it are removed. What is stored
+        there is left as it is, so it can be connected to again, unless
+        stored is delete, which deletes it all, for the folder to be used
+        again with another key. It fails with nothing deleted when other
+        servers have more backups there than held_elsewhere said.
+      tags: [destinations]
+      x-operation-kind: destination.remove
+      parameters:
+        - $ref: "#/components/parameters/Stored"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: TestDestination
+      summary: Test a destination
+      description: As TestNewDestination, with its saved details. Also how the page looks again for a disk that was away.
+      tags: [destinations]
+      x-operation-kind: destination.test
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/check:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: CheckDestination
+      summary: Check a destination now
+      description: Reads back the share of what is stored there that check_percent says, a different part each time, and compares it with what was written.
+      tags: [destinations]
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/repair:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: RepairDestination
+      summary: Repair the damage a check found
+      description: |
+        Removes the damaged pieces the last check found, which leaves the
+        backups that used them without what was in them. With from_id, those
+        backups are then copied again from that destination, which holds them
+        whole; without, they stay so, and everything else stays readable. A
+        check follows. 409 when no check has found damage there.
+      tags: [destinations]
+      requestBody:
+        description: Where to get what is damaged from.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Repair"
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/recovery-key:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: ShowRecoveryKey
+      summary: Show a destination's recovery key again
+      description: Changes nothing; a POST since it answers a secret.
+      tags: [destinations]
+      x-secret: true
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/recovery-key/confirm:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: ConfirmRecoveryKey
+      summary: Confirm the recovery key is saved
+      description: |
+        The owner has saved the key somewhere other than this server. Makes
+        the new backup there and the destination ready; until then no job
+        uses it. With passphrase, the owner's own passphrase replaces the key
+        the daemon made. Refused for a destination already confirmed.
+      tags: [destinations]
+      requestBody:
+        description: The owner's own passphrase, or nothing.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeyConfirmation"
+      responses:
+        "200":
+          description: The destination, ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Destination"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/destinations/{id}/recovery-sheet:
+    parameters:
+      - $ref: "#/components/parameters/DestinationID"
+    post:
+      operationId: ShowRecoverySheet
+      summary: Show what the recovery sheet prints
+      description: |
+        Where the backups are, how to reach them, the recovery key and the
+        backups held there, for restoring here or on any computer. Changes
+        nothing; a POST since it answers a secret. Works before the key is
+        confirmed, so it can be printed first.
+      tags: [destinations]
+      x-secret: true
+      parameters:
+        - name: secret
+          in: query
+          description: Include the S3 secret key in full instead of masked.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: The sheet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoverySheet"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/backups:
+    get:
+      operationId: ListBackups
+      summary: List the backups
+      tags: [backups]
+      responses:
+        "200":
+          description: The backups, in the order they were made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: CreateBackup
+      summary: Make a backup
+      description: |
+        name is required. What is left out takes its default: nothing
+        included, no destination (so it doesn't run), every day at 03:00,
+        the recommended keep rule and the usual exclusions.
+      tags: [backups]
+      requestBody:
+        description: The backup, by its name at least.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupInput"
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Backup"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/backups/run:
+    post:
+      operationId: RunBackups
+      summary: Back up now
+      description: |
+        Queues the backups in the order given, each followed by the copies
+        that run after it when copies is on. Sources that can't be read now
+        (an app while Docker is starting) wait, and the others run. Works while paused.
+      tags: [backups]
+      requestBody:
+        description: The backups to run.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunRequest"
+      responses:
+        "200":
+          description: The runs queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/backups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BackupID"
+    get:
+      operationId: GetBackup
+      summary: Show a backup
+      tags: [backups]
+      responses:
+        "200":
+          description: The backup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Backup"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: UpdateBackup
+      summary: Change a backup
+      description: |
+        Changes the fields given, as the page saves each change as it is
+        made. What it no longer includes stays stored until its keep rule
+        lets it go. A new destination for a backup that has backups on
+        another is refused unless change_destination is true: nothing is
+        moved, its next run is a first backup there, and copies that carried
+        it stop.
+      tags: [backups]
+      parameters:
+        - name: change_destination
+          in: query
+          description: The owner was told what changing the destination does, and agreed.
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        description: The fields to change.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupInput"
+      responses:
+        "200":
+          description: The backup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Backup"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: RemoveBackup
+      summary: Remove a backup
+      description: It stops running. What it has stored stays, kept by its rules, unless stored is delete, which removes it at the next tidy-up; files another backup also keeps stay.
+      tags: [backups]
+      parameters:
+        - $ref: "#/components/parameters/Stored"
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/copies:
+    get:
+      operationId: ListCopies
+      summary: List the copies
+      tags: [copies]
+      responses:
+        "200":
+          description: The copies, in the order they were made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CopyList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: CreateCopy
+      summary: Make a copy
+      description: from_id and to_id are required, and different. What is left out takes its default, all backups after each backup to From, kept as From keeps them. The first run sends everything To lacks.
+      tags: [copies]
+      requestBody:
+        description: The copy, by its two ends at least.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyInput"
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Copy"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/copies/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CopyID"
+    get:
+      operationId: GetCopy
+      summary: Show a copy
+      tags: [copies]
+      responses:
+        "200":
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Copy"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: UpdateCopy
+      summary: Change a copy
+      description: Changes the fields given. A new From clears the chosen backups, since those on the new From are others.
+      tags: [copies]
+      requestBody:
+        description: The fields to change.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyInput"
+      responses:
+        "200":
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Copy"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: RemoveCopy
+      summary: Remove a copy
+      description: It stops copying. What it copied stays on To until To's keep rule removes it.
+      tags: [copies]
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/copies/{id}/run:
+    parameters:
+      - $ref: "#/components/parameters/CopyID"
+    post:
+      operationId: RunCopy
+      summary: Copy now
+      description: Queues the copy, which sends every backup it carries that To lacks. Works while paused.
+      tags: [copies]
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/apps:
+    get:
+      operationId: ListApps
+      summary: List the apps a backup can include
+      description: |
+        Docker's containers and compose stacks, and libvirt's virtual
+        machines, with what each brings to a backup and which backups hold
+        it. While Docker can't list them, the apps backups hold are listed
+        from what the daemon kept of them; virtual machines are only listed
+        while the VM manager runs.
+      tags: [apps]
+      responses:
+        "200":
+          description: Docker's and the VM manager's state, and the apps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/apps/{id}/icon:
+    parameters:
+      - $ref: "#/components/parameters/AppID"
+    get:
+      operationId: GetAppIcon
+      summary: Show an app's icon
+      description: The one the Docker page shows, kept for while Docker is off.
+      tags: [apps]
+      responses:
+        "200":
+          description: The icon.
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+              example: The text of an SVG image.
+            image/png:
+              schema:
+                type: string
+                format: binary
+              example: The bytes of a PNG image.
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+              example: The bytes of a JPEG image.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/folders/places:
+    get:
+      operationId: ListPlaces
+      summary: List the places folders are in
+      description: Shares, pools, array disks and Unassigned Devices disks, with the shares' sizes measured in the background. Also where a destination on this server can be, and how big this server's settings are.
+      tags: [folders]
+      responses:
+        "200":
+          description: The places.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Places"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/folders:
+    get:
+      operationId: ListFolders
+      summary: List the folders in a folder
+      description: |
+        One level, for the folder picker, with whether each can be chosen for
+        what the picker is for, and why not. /mnt lists the places. Also how
+        a path typed by hand is looked at before it is added.
+      tags: [folders]
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: The folder, /mnt or below it.
+          schema:
+            type: string
+        - name: for
+          in: query
+          required: true
+          description: What the folder is chosen for.
+          schema:
+            $ref: "#/components/schemas/PickFor"
+        - name: backup_id
+          in: query
+          description: For backup, the backup being added to.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The folder and the folders in it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: MakeFolder
+      summary: Make a folder
+      description: For a restore's target or the data folder. Its parent must exist.
+      tags: [folders]
+      requestBody:
+        description: The folder's path.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewFolder"
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Folder"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/folders/measure:
+    post:
+      operationId: MeasureFolders
+      summary: Measure folders
+      description: |
+        For folders chosen but not saved in a backup yet. Its result is a
+        Measurement; progress counts the folders done. The sizes are kept,
+        so asking again soon answers at once.
+      tags: [folders]
+      x-operation-kind: folders.measure
+      requestBody:
+        description: The folders.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeasureRequest"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/runs:
+    get:
+      operationId: ListRuns
+      summary: List what runs and what waits
+      description: The run going, with its steps and live numbers, then the queue in the order it runs.
+      tags: [runs]
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/runs/{id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    post:
+      operationId: StopRun
+      summary: Stop a run, or take it out of the queue
+      description: |
+        A running one stops, starting any app it stopped, and the runs
+        queued behind it are dropped; what it sent stays, so the next run
+        carries on from there. A waiting one alone leaves the queue.
+      tags: [runs]
+      responses:
+        "204":
+          description: Stopped.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/activity:
+    get:
+      operationId: ListActivity
+      summary: List runs
+      description: Newest first, with the run going and those waiting. Finished ones are kept for a year, so they stay after a destination or a job is removed.
+      tags: [activity]
+      parameters:
+        - name: kind
+          in: query
+          description: Only runs of this sort.
+          schema:
+            type: string
+            enum: [all, backups, copies, upkeep, restores]
+            default: all
+        - name: job
+          in: query
+          description: Only this backup's or copy's runs.
+          schema:
+            type: string
+        - name: before
+          in: query
+          description: The next of an earlier answer.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: The most runs to answer.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/activity/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RunID"
+    get:
+      operationId: GetRun
+      summary: Show a run's details
+      description: A finished run, or one going, as far as it has got.
+      tags: [activity]
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunDetails"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/sources:
+    get:
+      operationId: ListRestoreSources
+      summary: List what can be restored
+      description: Every folder, app and server's settings that a backup holds, with where each can come from, quickest first. Backups other servers made are among them; Holder.host says whose.
+      tags: [restore]
+      responses:
+        "200":
+          description: The sources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreSourceList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/snapshots:
+    get:
+      operationId: ListSnapshots
+      summary: List the dates a source can come back from
+      tags: [restore]
+      parameters:
+        - $ref: "#/components/parameters/DestinationQuery"
+        - name: backup_id
+          in: query
+          required: true
+          description: The backup that made it, as Holder.backup_id has it.
+          schema:
+            type: string
+        - name: source
+          in: query
+          required: true
+          description: RestoreSource.source.
+          schema:
+            type: string
+        - name: host
+          in: query
+          description: Holder.host, for a backup another server made.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/browse:
+    get:
+      operationId: BrowseSnapshot
+      summary: List a folder as it was on a date
+      description: One level at a time. Without path, the folders the source holds.
+      tags: [restore]
+      parameters:
+        - $ref: "#/components/parameters/DestinationQuery"
+        - $ref: "#/components/parameters/SnapshotQuery"
+        - name: path
+          in: query
+          description: The folder, as an earlier answer has it.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The folder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotFolder"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/search:
+    post:
+      operationId: SearchBackups
+      summary: Find a file by name in every backup
+      description: Looks in every source that holds files, on each destination once, which takes some seconds. Its result is a SearchResult.
+      tags: [restore]
+      x-operation-kind: restore.search
+      requestBody:
+        description: What to look for.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Search"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/download:
+    get:
+      operationId: DownloadFiles
+      x-secret: true
+      summary: Download files as they were on a date
+      description: |
+        One file as it is; a folder or several items as a zip. The page asks
+        for it with a form POST, so that the token is checked and the
+        browser saves the answer.
+      tags: [restore]
+      parameters:
+        - $ref: "#/components/parameters/DestinationQuery"
+        - $ref: "#/components/parameters/SnapshotQuery"
+        - name: path
+          in: query
+          required: true
+          description: The files and folders, as BrowseSnapshot has them.
+          style: form
+          explode: true
+          example: [/mnt/user/photos/cover.jpg]
+          schema:
+            type: array
+            minItems: 1
+            items:
+              type: string
+      responses:
+        "200":
+          description: The file, or a zip.
+          headers:
+            Content-Disposition:
+              description: The name to save it as.
+              schema:
+                type: string
+                example: attachment; filename=letters.zip
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+              example: The file's bytes.
+            application/zip:
+              schema:
+                type: string
+                format: binary
+              example: The zip's bytes.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/files:
+    post:
+      operationId: RestoreFiles
+      summary: Restore files and folders
+      description: To where they were, or into another folder, each keeping its own folders; files are given back their owner and permissions.
+      tags: [restore]
+      requestBody:
+        description: What to restore, from when, and where to.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilesRestore"
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/app:
+    post:
+      operationId: RestoreApp
+      summary: Restore an app as it was on a date
+      description: |
+        Stops the app, sets its folders aside as <folder>.before-restore,
+        puts back its template, folders and volumes, makes its container
+        again from the template, and starts it if it was running when it was
+        backed up. Refused while Docker can't answer. An app that asks for
+        something in that backup that its template on this server doesn't,
+        such as devices or the host's network, or that has no template here,
+        is refused with problem:needs-consent and what it asks for, until
+        the request has accept. Which server made the backup makes no
+        difference, as only the backup says so. With folder, only its
+        files are put there and Docker isn't touched, which is all that can
+        be done with an app whose backup doesn't say how to make it again.
+
+        A virtual machine is shut down, never forced to, its disks, NVRAM
+        and TPM state set aside and put back, and its definition given to
+        libvirt again. What that asks for is this server's devices, folders
+        and files, a program to run it, or arguments for QEMU.
+      tags: [restore]
+      requestBody:
+        description: The app, and from when.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppRestore"
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        "409":
+          description: It can't be done now, or the owner has to accept what the app asks for.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: problem:needs-consent
+                title: Conflict
+                status: 409
+                detail: In that backup plex asks for more than it has on this server now.
+                asks: ["This server's own network (host)", "The device /dev/dri"]
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/settings:
+    post:
+      operationId: RestoreSettings
+      summary: Restore a server's settings
+      description: |
+        Into a folder, or with paths chosen files where they were on the
+        boot device, which take effect after a restart. One of the two is
+        given. Only this server's own and another Unraid server's settings
+        can go in place, and only below /boot/config; this plugin's own
+        settings never do.
+      tags: [restore]
+      requestBody:
+        description: What to restore, from when, and where to.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsRestore"
+      responses:
+        "200":
+          description: The run queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/settings/parts:
+    get:
+      operationId: ListSettingsParts
+      summary: List the parts of the settings that can go back in place
+      tags: [restore]
+      parameters:
+        - $ref: "#/components/parameters/DestinationQuery"
+        - $ref: "#/components/parameters/SnapshotQuery"
+      responses:
+        "200":
+          description: The parts the backup holds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPartList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/restore/settings/download:
+    get:
+      operationId: DownloadSettings
+      summary: Download the boot device as a zip
+      description: |
+        Laid out as the boot device is, for Unraid's USB Creator to write to
+        a new one. It holds passwords and keys. The page asks for it with a
+        form POST, as for DownloadFiles.
+      tags: [restore]
+      x-secret: true
+      parameters:
+        - $ref: "#/components/parameters/DestinationQuery"
+        - $ref: "#/components/parameters/SnapshotQuery"
+        - name: assignments
+          in: query
+          required: true
+          description: |
+            Include config/super.dat, the disk assignments. A new boot device
+            for the same disks needs it; old assignments can start an array
+            with other disks wrongly.
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: The zip.
+          headers:
+            Content-Disposition:
+              description: The name to save it as.
+              schema:
+                type: string
+                example: attachment; filename=tower-boot-device-2026-12-29.zip
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+              example: The zip's bytes.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/operations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/OperationID"
+    get:
+      operationId: GetOperation
+      summary: Show an operation
+      description: An operation the daemon started, with its current progress.
+      tags: [operations]
+      responses:
+        "200":
+          description: The operation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/operations/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OperationID"
+    post:
+      operationId: CancelOperation
+      summary: Cancel an operation
+      description: Its work stops where it is, and it ends CANCELLED. Refused for one already finished.
+      tags: [operations]
+      responses:
+        "200":
+          description: The operation as it is now; one whose work takes longer to stop is still running, and operation.updated follows.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/array/events/{event}:
+    post:
+      operationId: ReportArrayEvent
+      summary: Report an event of the array
+      description: |
+        Called by the webGui's event scripts through the event command.
+        stopping is answered once nothing is held open under /mnt, in 30
+        seconds at the most; the others at once.
+      tags: [array]
+      parameters:
+        - name: event
+          in: path
+          required: true
+          description: The event's name, as emhttp has it. One the daemon has no use for is ignored.
+          schema:
+            type: string
+            pattern: "^[a-z_]+$"
+      responses:
+        "204":
+          description: Taken.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    OperationID:
+      name: id
+      in: path
+      required: true
+      description: Operation identifier.
+      schema:
+        type: string
+      example: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+    DestinationID:
+      name: id
+      in: path
+      required: true
+      description: The destination's id.
+      schema:
+        type: string
+    BackupID:
+      name: id
+      in: path
+      required: true
+      description: The backup's id.
+      schema:
+        type: string
+    CopyID:
+      name: id
+      in: path
+      required: true
+      description: The copy's id.
+      schema:
+        type: string
+    RunID:
+      name: id
+      in: path
+      required: true
+      description: The run's id.
+      schema:
+        type: string
+    AppID:
+      name: id
+      in: path
+      required: true
+      description: App.id, such as container:plex.
+      schema:
+        type: string
+    Stored:
+      name: stored
+      in: query
+      description: What happens to what is stored.
+      schema:
+        type: string
+        enum: [keep, delete]
+        default: keep
+    DestinationQuery:
+      name: destination_id
+      in: query
+      required: true
+      description: The destination it is on.
+      schema:
+        type: string
+    SnapshotQuery:
+      name: snapshot
+      in: query
+      required: true
+      description: Snapshot.id.
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: Error, as an RFC 9457 problem document.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: problem:not-found
+            title: Not found
+            status: 404
+            detail: No backup with id nightly-k7qd.
+    OperationAccepted:
+      description: The work continues in the background as an operation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Operation"
+          example:
+            id: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+            kind: destination.test
+            state: PENDING
+            progress_permille: 0
+            created: "2026-10-23T12:00:00Z"
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details. `type` is a stable URI clients may switch on.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: problem:not-found
+        title:
+          type: string
+          example: Not found
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          example: 404
+        detail:
+          type: string
+          example: No backup with id nightly-k7qd.
+        instance:
+          type: string
+          example: /v1/backups/nightly-k7qd
+        asks:
+          type: array
+          description: With problem:needs-consent, what the owner has to accept, each to be read as it is.
+          items:
+            type: string
+          example: ["The device /dev/dri"]
+      example:
+        type: problem:not-found
+        title: Not found
+        status: 404
+    OperationState:
+      type: string
+      description: Lifecycle of an operation; SUCCEEDED, FAILED and CANCELLED are final.
+      enum: [PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED]
+      example: RUNNING
+    Operation:
+      type: object
+      description: Slow work. A finished one is kept for an hour, and none outlives a restart of the daemon.
+      required: [id, kind, state, progress_permille, created]
+      properties:
+        id:
+          type: string
+          example: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+        kind:
+          type: string
+          description: The `x-operation-kind` of the operation that started it.
+          example: destination.test
+        state:
+          $ref: "#/components/schemas/OperationState"
+        progress_permille:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          example: 420
+        message:
+          type: string
+          example: Signing in
+        problem:
+          $ref: "#/components/schemas/Problem"
+        created:
+          type: string
+          format: date-time
+          example: "2026-10-23T12:00:00Z"
+        finished:
+          type: string
+          format: date-time
+          example: "2026-10-23T12:04:31Z"
+        result:
+          type: object
+          additionalProperties: true
+          example: {}
+      example:
+        id: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+        kind: destination.test
+        state: RUNNING
+        progress_permille: 420
+        created: "2026-10-23T12:00:00Z"
+    Status:
+      description: Whether this server is protected, what runs next and what needs the owner.
+      type: object
+      required: [server, version, set_up, paused, state, next, attention, array, docker, data_folder, backups, destinations, copies, space, cores, upload_limit, restic_version]
+      properties:
+        server:
+          type: string
+          description: This server's name.
+          example: Tower
+        host:
+          type: string
+          description: The id this server's backups carry, as Holder.host and HeldBackup.host have it.
+          example: tower-m3xe
+        time_zone:
+          type: string
+          description: The server's time zone, which schedules are in; absent when it can't be told.
+          example: Europe/London
+        version:
+          type: string
+          description: The plugin's version.
+          example: 2026.12.29
+        set_up:
+          type: boolean
+          example: true
+          description: A destination has been added. Until then the page shows how to set up.
+        paused:
+          type: boolean
+          example: false
+        paused_at:
+          type: string
+          format: date-time
+          example: "2026-12-22T19:30:00Z"
+        state:
+          type: string
+          description: |
+            The headline: not_set_up, not_backed_up (nothing has been backed
+            up yet), ok (every job up to date), running, attention (something
+            the owner should look at) or failed (something the owner must fix).
+          enum: [not_set_up, not_backed_up, ok, running, attention, failed]
+          example: ok
+        title:
+          type: string
+          description: For attention and failed, the headline in the owner's words, such as "Documents and photos failed last night".
+          example: Documents and photos failed last night
+        text:
+          type: string
+          description: For attention and failed, a sentence under it.
+          example: Backblaze B2 refused the access key.
+        next:
+          type: array
+          description: The next two jobs due, soonest first; empty while paused and while the array is stopped.
+          items:
+            $ref: "#/components/schemas/NextJob"
+          example: []
+        attention:
+          type: array
+          description: What needs the owner, worst first. Each is also a notification, except array_stopped, which the owner did.
+          items:
+            $ref: "#/components/schemas/Attention"
+          example: []
+        array:
+          $ref: "#/components/schemas/Array"
+        docker:
+          $ref: "#/components/schemas/Docker"
+        data_folder:
+          $ref: "#/components/schemas/DataFolder"
+        backups:
+          type: integer
+          example: 3
+        destinations:
+          type: integer
+          example: 2
+        copies:
+          type: integer
+          example: 1
+        space:
+          type: array
+          description: Each destination's name and size.
+          items:
+            $ref: "#/components/schemas/DestinationSpace"
+          example: []
+        cores:
+          type: integer
+          description: This server's processor cores, as the kernel counts them.
+          example: 8
+        upload_limit:
+          type: integer
+          description: The upload limit in force now, in Mbit/s; 0 for none. The same as the settings' within their hours.
+          example: 50
+        next_tidy:
+          type: string
+          format: date-time
+          example: "2026-12-27T04:00:00Z"
+        next_check:
+          type: string
+          format: date-time
+          example: "2027-01-03T04:00:00Z"
+        restic_version:
+          type: string
+          example: 0.20.0
+      example:
+        set_up: true
+        paused: false
+        state: ok
+        next:
+          - {kind: backup, id: server-and-apps-k7qd, name: Server and apps, at: "2026-12-24T02:00:00Z"}
+          - {kind: copy, id: c1, name: USB disk to Backblaze B2, at: "2026-12-24T04:00:00Z"}
+        attention: []
+        server: Tower
+        host: tower-m3xe
+        version: 2026.12.29
+        array: {state: started, mover: false, parity_check: false}
+        docker: {state: "on"}
+        data_folder: {path: /mnt/cache/system/unrest, state: ready, suggested: /mnt/cache/system/unrest, pool: cache}
+        backups: 3
+        destinations: 2
+        copies: 1
+        space:
+          - {id: d1, name: USB disk, kind: disk, stored: 412316860416}
+        cores: 8
+        upload_limit: 50
+        next_tidy: "2026-12-27T04:00:00Z"
+        restic_version: 0.20.0
+    NextJob:
+      description: A job due next.
+      type: object
+      required: [kind, id, name, at]
+      properties:
+        kind:
+          $ref: "#/components/schemas/JobKind"
+        id:
+          type: string
+        name:
+          type: string
+          description: The job's name; for a copy named after its two ends, those, such as "USB disk to Backblaze B2".
+        at:
+          type: string
+          format: date-time
+    Attention:
+      description: Something the owner should look at or must fix.
+      type: object
+      required: [id, kind, tone, title, text, since, subject, actions]
+      properties:
+        id:
+          type: string
+          description: Stable while the problem lasts; its notification's key.
+        kind:
+          type: string
+          enum: [run_failed, files_unreadable, destination_unreachable, destination_away, damage_found, array_stopped, nothing_backed_up, data_folder, settings_unreadable, keys_uploaded, app_not_started, snapshot_left, source_away]
+        tone:
+          type: string
+          enum: [attention, failed]
+        title:
+          type: string
+          description: In the owner's words, such as "Backblaze B2 refused the access key".
+        text:
+          type: string
+          description: What it means and what waits, in a sentence or two.
+        since:
+          type: string
+          format: date-time
+        subject:
+          $ref: "#/components/schemas/Subject"
+        actions:
+          type: array
+          description: |
+            What the page offers, the first as the main one: retry (run the
+            subject job now), update_key (edit the subject destination's
+            login), show_copy (copy_id's page, else the subject copy's),
+            show_files (run_id's details), show_run (the same, for its
+            log), open_main (the webGui's Main page), open_docker (its Docker
+            page), open_vms (its VMs page), open_settings (the Settings tab),
+            resume, backup_now, repair (from repair_from), look_again (test
+            the subject destination).
+          items:
+            type: string
+            enum: [retry, update_key, show_copy, show_files, show_run, open_main, open_docker, open_vms, open_settings, resume, backup_now, repair, look_again]
+        run_id:
+          type: string
+          description: The run whose details show the files, for show_files.
+        copy_id:
+          type: string
+          description: For show_copy when the subject is a destination, the copy that is behind on it.
+        repair_from:
+          type: string
+          description: The destination that holds the originals, for repair.
+    Subject:
+      type: object
+      description: What an attention item is about.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [backup, copy, destination, array, settings, app]
+        id:
+          type: string
+    Docker:
+      type: object
+      description: Docker's part in backups, or the VM manager's.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: "on: it lists its containers. down: turned on, but it can't list them now. off: turned off in Unraid's settings. The VM manager's are the same, of virtual machines."
+          enum: ["on", down, "off"]
+        reason:
+          type: string
+          description: "For down, why. array: the array isn't started. stopped: Docker isn't running, for any other reason."
+          enum: [array, stopped]
+      example: {state: "on"}
+    Array:
+      type: object
+      description: The array and the pools, as backups see them.
+      required: [state, mover, parity_check]
+      properties:
+        state:
+          type: string
+          description: Only started has the shares mounted. An array started in maintenance mode is stopped here.
+          enum: [started, starting, stopping, stopped]
+        mover:
+          type: boolean
+          description: The mover is moving files.
+        parity_check:
+          type: boolean
+          description: A parity check, or a disk's rebuild, is going.
+      example: {state: started, mover: false, parity_check: false}
+    DataFolder:
+      type: object
+      description: Where the history of runs, restic's cache and temporary files are.
+      required: [path, state]
+      properties:
+        path:
+          type: string
+          description: Empty until one is chosen or a pool to suggest one on is there.
+        state:
+          type: string
+          description: "ready. array_stopped: it is back when the array starts. missing: the array is started, and its pool or disk isn't there or can't be written to, so nothing runs."
+          enum: [ready, array_stopped, missing]
+        suggested:
+          type: string
+          description: Where it would go by itself, on the pool that holds the system share.
+        pool:
+          type: string
+          description: The pool or disk it is on, such as cache.
+      example: {path: /mnt/cache/system/unrest, state: ready, suggested: /mnt/cache/system/unrest, pool: cache}
+    DataFolderInput:
+      type: object
+      description: Where to keep the history.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: On a pool or a disk, never below /mnt/user.
+      example: {path: /mnt/cache/system/unrest}
+    DestinationList:
+      description: The destinations.
+      type: object
+      required: [destinations]
+      properties:
+        destinations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Destination"
+      example:
+        destinations:
+          - {id: d1, name: USB disk, kind: disk, pack_size: 32, compression: auto, extra_options: "", state: ready, held: 96, held_elsewhere: 0}
+    DestinationSpace:
+      description: What a destination holds, in bytes.
+      type: object
+      required: [id, name, kind]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DestinationKind"
+        stored:
+          type: integer
+          format: int64
+        tidy_download:
+          type: integer
+          format: int64
+          description: What a full tidy-up would download, as the last tidy-up measured it.
+    Settings:
+      description: What is set once for the whole server.
+      type: object
+      required: [upload_limit, limit_hours, limit_from, limit_to, priority, cores, wait_mover, mover_limit, mover_hours, wait_parity, full_read, tidy, tidy_day, tidy_time, tidy_cloud, check, check_percent, warn_days, catch_up]
+      properties:
+        upload_limit:
+          type: integer
+          description: Upload speed limit in Mbit/s; 0 for none, 100000 at most.
+          default: 50
+        limit_hours:
+          type: boolean
+          description: The limit applies only from limit_from to limit_to; otherwise all day.
+          default: true
+        limit_from:
+          $ref: "#/components/schemas/Clock"
+        limit_to:
+          $ref: "#/components/schemas/Clock"
+        priority:
+          type: string
+          description: "The process priority of backups, copies, tidy-ups and checks. low: nice 19 and idle I/O. normal: as any other process. high: nice -10 and the top of best-effort I/O. Restores run at normal."
+          enum: [low, normal, high]
+          default: normal
+        cores:
+          type: integer
+          description: The most processor cores a backup, copy, tidy-up or check uses; 0 for all. Restores use all.
+          default: 0
+        wait_mover:
+          type: boolean
+          description: A run on a schedule waits for the mover.
+          default: true
+        mover_limit:
+          type: boolean
+          description: The wait for the mover ends after mover_hours; otherwise it lasts until the mover has finished.
+          default: true
+        mover_hours:
+          type: integer
+          description: 1 to 999.
+          default: 1
+        wait_parity:
+          type: boolean
+          description: A run on a schedule waits until a parity check has finished.
+          default: false
+        full_read:
+          type: string
+          description: How often shares spread over the array and the pools are read in full, at the first run of the week or the month. Between, a file is read when its size or its date changed.
+          enum: [weekly, monthly, never]
+          default: monthly
+        tidy:
+          type: string
+          description: How often each destination is tidied up. never still leaves it to be asked for.
+          enum: [daily, weekly, never]
+          default: weekly
+        tidy_day:
+          type: string
+          description: For weekly.
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          default: sunday
+        tidy_time:
+          $ref: "#/components/schemas/Clock"
+        tidy_cloud:
+          type: string
+          description: "How S3 storage is tidied up. light: only what is wholly unused is removed, so nothing is downloaded. full: partly used data is rewritten too."
+          enum: [light, full]
+          default: light
+        check:
+          type: string
+          enum: [weekly, monthly, quarterly, never]
+          default: monthly
+        check_percent:
+          type: integer
+          description: How much of each destination a check reads back.
+          enum: [1, 5, 10, 25, 100]
+          default: 5
+        warn_days:
+          type: integer
+          description: Days without a backup before the owner is told.
+          enum: [1, 2, 3, 7, 14]
+          default: 3
+        catch_up:
+          type: boolean
+          description: Run a job whose time passed while the server was off or the array was stopped, as soon as it can.
+          default: true
+      example: {upload_limit: 50, limit_hours: true, limit_from: "07:00", limit_to: "23:00", priority: normal, cores: 0, wait_mover: true, mover_limit: true, mover_hours: 1, wait_parity: false, full_read: monthly, tidy: weekly, tidy_day: sunday, tidy_time: "05:00", tidy_cloud: light, check: monthly, check_percent: 5, warn_days: 3, catch_up: true}
+    Clock:
+      type: string
+      description: A time of day on the server's clock, HH:MM.
+    Schedule:
+      description: When a job runs, on the server's clock.
+      type: object
+      required: [frequency]
+      properties:
+        frequency:
+          type: string
+          enum: [hourly, daily, weekly]
+        every:
+          type: integer
+          description: For hourly, the hours between runs, on the hour.
+          enum: [1, 2, 3, 4, 6, 12]
+        time:
+          $ref: "#/components/schemas/Clock"
+        day:
+          type: string
+          description: For weekly.
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+    KeepRule:
+      type: object
+      description: |
+        How long backups are kept. days keeps every backup for that many
+        days, weeks one a week, months one a month, years one a year; all 0
+        keeps only the latest. A preset's numbers are the daemon's:
+        recommended 7, 4, 12, 0; fewer 7, 4, 3, 0; more 14, 8, 24, 5. same,
+        for a copy only, keeps them on To as each backup's own rule does.
+      required: [preset, days, weeks, months, years]
+      properties:
+        preset:
+          type: string
+          enum: [recommended, fewer, more, custom, same]
+        days:
+          type: integer
+        weeks:
+          type: integer
+        months:
+          type: integer
+        years:
+          type: integer
+    JobKind:
+      description: What a job does.
+      type: string
+      enum: [backup, copy]
+    DestinationKind:
+      description: disk is a pool, an array disk or an Unassigned Devices disk on this server, s3 S3-compatible storage, ssh a server over SSH.
+      type: string
+      enum: [disk, s3, ssh]
+    DestinationInput:
+      description: A destination's details as the owner gives them; disk, s3 or ssh goes with its kind.
+      type: object
+      required: [name, kind]
+      properties:
+        name:
+          type: string
+          description: What the owner calls it, 60 characters at most.
+        kind:
+          $ref: "#/components/schemas/DestinationKind"
+        disk:
+          $ref: "#/components/schemas/DiskDetails"
+        s3:
+          $ref: "#/components/schemas/S3Details"
+        ssh:
+          $ref: "#/components/schemas/SSHDetails"
+        pack_size:
+          type: integer
+          description: In MiB, for what is stored from now on.
+          enum: [8, 16, 32, 64, 128]
+          default: 32
+        compression:
+          type: string
+          enum: [auto, max, "off"]
+          default: auto
+        extra_options:
+          type: string
+          description: The owner's options for restic, added to everything it does at this destination. Options the daemon sets itself, and those not on its list, are refused. 1000 characters at most.
+          default: ""
+      example:
+        name: Backblaze B2
+        kind: s3
+        s3: {provider: b2, address: s3.eu-central-003.backblazeb2.com, bucket: home-server, folder: backups, access_key_id: 003a1b2c3d4e5f0000000001, connection: https}
+    DiskDetails:
+      description: Where on this server a disk destination is.
+      type: object
+      required: [place, folder]
+      properties:
+        place:
+          type: string
+          description: Place.path of a pool, an array disk or an Unassigned Devices disk. It has to be mounted; nothing is written while it is not.
+        folder:
+          type: string
+          description: The folder on it, made if it isn't there.
+        label:
+          type: string
+          description: The place as the owner knows it, such as "WD Elements 14 TB". Set by the daemon.
+        usb:
+          type: boolean
+          description: Set by the daemon.
+        file_system:
+          type: string
+          description: Set by the daemon, such as xfs.
+    S3Details:
+      description: How to reach S3-compatible storage.
+      type: object
+      required: [provider, address, bucket, folder, access_key_id, connection]
+      properties:
+        provider:
+          type: string
+          enum: [aws, b2, wasabi, r2, other]
+        address:
+          type: string
+          description: The endpoint, host or host:port.
+        bucket:
+          type: string
+        folder:
+          type: string
+          description: The folder in the bucket, made if it isn't there.
+        access_key_id:
+          type: string
+        secret_access_key:
+          type: string
+          description: Never sent back; left out on a change, the saved one is kept.
+        secret_set:
+          type: boolean
+          description: A secret key is saved. Set by the daemon.
+        region:
+          type: string
+        connection:
+          type: string
+          description: "https: with a certificate from a known authority. own_certificate: one the storage made for itself, trusted by its fingerprint. http: unencrypted on the way. Only other may be other than https."
+          enum: [https, own_certificate, http]
+          default: https
+        fingerprint:
+          type: string
+          description: For own_certificate, the certificate's SHA-256 fingerprint the owner trusted.
+    SSHDetails:
+      description: How to reach a server over SSH.
+      type: object
+      required: [host, port, user, folder]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+          description: From 1 to 65535.
+          default: 22
+        user:
+          type: string
+        folder:
+          type: string
+          description: The folder on that server, made if it isn't there.
+        fingerprint:
+          type: string
+          description: The server's host key fingerprint the owner trusted, SHA256:….
+    NewDestination:
+      description: A destination to add.
+      allOf:
+        - $ref: "#/components/schemas/DestinationInput"
+        - type: object
+          properties:
+            recovery_key:
+              type: string
+              description: Connect to the backup already there, with its recovery key. Spaces and case don't matter.
+      example:
+        name: USB disk
+        kind: disk
+        disk: {place: /mnt/disks/Elements, folder: backups}
+    DestinationCreated:
+      description: The destination added, and its recovery key this once.
+      type: object
+      required: [destination]
+      properties:
+        destination:
+          $ref: "#/components/schemas/Destination"
+        recovery_key:
+          type: string
+          description: For a new backup there, the key the daemon made, returned this once.
+        held:
+          type: array
+          description: For a connected one, the backups it holds.
+          items:
+            $ref: "#/components/schemas/HeldBackup"
+      example:
+        destination: {id: d1, name: USB disk, kind: disk, pack_size: 32, compression: auto, extra_options: "", state: not_confirmed, held: 0, held_elsewhere: 0}
+        recovery_key: XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX
+    OpenedDestination:
+      description: What is at a destination, before it is connected.
+      type: object
+      required: [held]
+      properties:
+        held:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/HeldBackup"
+      example:
+        held:
+          - backup_id: nightly-p3xw
+            name: nightly-p3xw
+            host: tower-m3xe
+            this_server: false
+            holds: [{kind: settings, name: /boot}, {kind: folder, name: /mnt/user/media}]
+            count: 23
+            first: "2026-01-31T02:00:00Z"
+            last: "2026-09-04T02:00:00Z"
+    HeldBackup:
+      description: A backup found at a destination.
+      type: object
+      required: [backup_id, name, host, this_server, holds, count, first, last]
+      properties:
+        backup_id:
+          type: string
+        name:
+          type: string
+          description: The backup's name on this server, or its id for one this server doesn't have.
+        host:
+          type: string
+          description: The id of the server that made it.
+        this_server:
+          type: boolean
+          description: This server made it.
+        holds:
+          type: array
+          description: What it has backed up, settings first, then apps, then folders.
+          items:
+            $ref: "#/components/schemas/HeldSource"
+        count:
+          type: integer
+        first:
+          type: string
+          format: date-time
+        last:
+          type: string
+          format: date-time
+    HeldSource:
+      description: One thing a found backup holds.
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SourceKind"
+        name:
+          type: string
+          description: The folder's path, or the app's or the virtual machine's name.
+    SourceKind:
+      type: string
+      description: "settings: an Unraid server's settings. system: another kind of system's settings, which can be looked at in a folder but not put in place."
+      enum: [folder, app, vm, settings, system]
+    DestinationTest:
+      description: The details to test.
+      type: object
+      required: [destination]
+      properties:
+        destination:
+          $ref: "#/components/schemas/DestinationInput"
+        id:
+          type: string
+          description: The destination being changed, whose saved secret and trusted fingerprint fill in what is left out.
+        password:
+          type: string
+          description: For ssh, the user's password, used once to install this server's key and never kept.
+      example:
+        destination:
+          name: Office server
+          kind: ssh
+          ssh: {host: 192.168.1.20, port: 22, user: backup, folder: /srv/backups/tower}
+    DestinationTestResult:
+      type: object
+      description: A destination test's result.
+      required: [existing]
+      properties:
+        trust:
+          $ref: "#/components/schemas/Trust"
+        existing:
+          type: boolean
+          description: A backup is already there.
+        count:
+          type: integer
+          description: For existing, how many backups it holds.
+      example: {existing: true, count: 42}
+    Trust:
+      type: object
+      description: What the owner is asked to trust before the test goes on.
+      required: [kind, fingerprint]
+      properties:
+        kind:
+          type: string
+          enum: [host_key, certificate]
+        fingerprint:
+          type: string
+    SSHKey:
+      description: This server's SSH key.
+      type: object
+      required: [public_key]
+      properties:
+        public_key:
+          type: string
+          description: One line, as authorized_keys takes it.
+      example: {public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample root@Tower}
+    RecoveryKey:
+      description: A destination's recovery key.
+      type: object
+      required: [recovery_key]
+      properties:
+        recovery_key:
+          type: string
+      example: {recovery_key: XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX}
+    KeyConfirmation:
+      description: That the recovery key is saved.
+      type: object
+      properties:
+        passphrase:
+          type: string
+          description: The owner's own passphrase, in place of the key the daemon made; 20 characters at least.
+      example: {}
+    Repair:
+      description: How to repair what a check found.
+      type: object
+      properties:
+        from_id:
+          type: string
+          description: The destination to copy the damaged backups from, such as the attention item's repair_from; empty or absent drops what is damaged.
+        drop_empty:
+          type: boolean
+          description: Also remove the backups nothing can be read of. Without it a repair that would remove any stops before it changes a backup, and says how many. All there are of a source are never removed.
+      example: {from_id: d2}
+    Destination:
+      description: Where backups go, and what it holds.
+      type: object
+      required: [id, name, kind, pack_size, compression, extra_options, state, held, held_elsewhere]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DestinationKind"
+        disk:
+          $ref: "#/components/schemas/DiskDetails"
+        s3:
+          $ref: "#/components/schemas/S3Details"
+        ssh:
+          $ref: "#/components/schemas/SSHDetails"
+        pack_size:
+          type: integer
+          enum: [8, 16, 32, 64, 128]
+        compression:
+          type: string
+          enum: [auto, max, "off"]
+        extra_options:
+          type: string
+        state:
+          type: string
+          description: |
+            ready; what it is busy with (receiving_backup, receiving_copy,
+            copying_from, restoring_from, checking, tidying, repairing); away
+            (a disk not mounted, or the array stopped);
+            unreachable (problem says why); not_confirmed (its recovery key
+            isn't confirmed saved, so nothing uses it).
+          enum: [ready, receiving_backup, receiving_copy, copying_from, restoring_from, checking, tidying, repairing, away, unreachable, not_confirmed]
+        problem:
+          type: string
+          description: For away and unreachable, why, in the owner's words, such as "the access key was refused".
+        last_seen:
+          type: string
+          format: date-time
+          description: For away, when it was last there.
+        stored:
+          type: integer
+          format: int64
+          description: What is stored there; unknown while away.
+        capacity:
+          type: integer
+          format: int64
+          description: For disk, its size.
+        free:
+          type: integer
+          format: int64
+          description: For disk and ssh, the room left; S3 storage has none to tell.
+        held:
+          type: integer
+          description: Backups held there, each run of a backup once.
+        held_elsewhere:
+          type: integer
+          description: Of those, the ones other servers made, which removing it with everything stored deletes too.
+        last_backup:
+          type: string
+          format: date-time
+          description: The last backup or copy it received.
+        last_check:
+          $ref: "#/components/schemas/Check"
+        key_saved:
+          type: string
+          format: date-time
+          description: When the owner confirmed the recovery key saved.
+        tidy_download:
+          type: integer
+          format: int64
+          description: For S3 storage, what a full tidy-up would download, as the last tidy-up measured it.
+      example:
+        id: d1
+        name: USB disk
+        kind: disk
+        disk: {place: /mnt/disks/Elements, folder: backups, label: WD Elements 14 TB, usb: true, file_system: xfs}
+        pack_size: 32
+        compression: auto
+        extra_options: ""
+        state: ready
+        stored: 412316860416
+        capacity: 22000969973760
+        free: 21588653113344
+        held: 96
+        held_elsewhere: 0
+        last_backup: "2026-12-23T02:14:09Z"
+        last_check: {at: "2026-12-06T04:31:50Z", outcome: ok, percent: 5, read: 20615843020}
+        key_saved: "2026-10-02T18:20:11Z"
+    Check:
+      type: object
+      description: The last check that ran to the end.
+      required: [at, outcome, percent, read]
+      properties:
+        at:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum: [ok, damage]
+        percent:
+          type: integer
+          description: How much was read back.
+        read:
+          type: integer
+          format: int64
+        damaged:
+          type: integer
+          description: For damage, the pieces that didn't match.
+    RecoverySheet:
+      description: What the recovery sheet prints.
+      type: object
+      required: [server, destination, recovery_key, repository, backups, tag]
+      properties:
+        server:
+          type: string
+          description: This server's name.
+        destination:
+          $ref: "#/components/schemas/Destination"
+        recovery_key:
+          type: string
+        secret_access_key:
+          type: string
+          description: For s3, the secret key, masked but for its first and last few characters unless secret was asked for.
+        printed:
+          type: string
+          format: date-time
+          description: Now, on the server's clock.
+        repository:
+          type: string
+          description: What restic's -r takes to reach it from another computer.
+        backups:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+              copied_from:
+                type: string
+                description: For a backup copied there, the destination it comes from.
+        tag:
+          type: string
+          description: The tag of one backup held there, for the sheet's example, such as backup:server-and-apps-k7qd.
+      example:
+        server: Tower
+        destination: {id: d1, name: USB disk, kind: disk, pack_size: 32, compression: auto, extra_options: "", state: ready, held: 96, held_elsewhere: 0}
+        recovery_key: XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX
+        repository: /mnt/disks/Elements/backups
+        backups:
+          - {name: Server and apps}
+        tag: backup:server-and-apps-k7qd
+    BackupList:
+      description: The backups.
+      type: object
+      required: [backups]
+      properties:
+        backups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Backup"
+      example:
+        backups:
+          - id: server-and-apps-k7qd
+            name: Server and apps
+            settings: true
+            apps: []
+            folders: []
+            exclude: []
+            destination_id: d1
+            schedule: {frequency: daily, time: "03:00"}
+            keep: {preset: recommended, days: 7, weeks: 4, months: 12, years: 0}
+            extra_options: ""
+            size: 48234496
+            files: 812
+    BackupInput:
+      description: A backup's fields; on a change, those to change.
+      type: object
+      properties:
+        name:
+          type: string
+          description: What the owner calls it, 60 characters at most.
+        settings:
+          type: boolean
+          description: Includes this server's settings.
+        apps:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupAppInput"
+        folders:
+          type: array
+          description: The folders' paths.
+          items:
+            type: string
+        exclude:
+          type: array
+          description: Folders and patterns left out, such as downloads/incomplete or *.iso.
+          items:
+            type: string
+        destination_id:
+          type: string
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+        keep:
+          $ref: "#/components/schemas/KeepRule"
+        extra_options:
+          type: string
+          description: The owner's options for restic, added to each backup command the job runs. Besides those a destination takes, some of restic's backup are allowed, such as --read-concurrency. Options the daemon sets itself, and those not on its list, are refused. 1000 characters at most.
+      example:
+        name: Documents and photos
+        folders: [/mnt/user/documents, /mnt/user/photos]
+        exclude: ["*.tmp"]
+        destination_id: d1
+        schedule: {frequency: daily, time: "03:00"}
+    BackupAppInput:
+      description: An app or a virtual machine in a backup.
+      type: object
+      required: [id, mode]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: App.id.
+        mode:
+          $ref: "#/components/schemas/AppMode"
+        skip:
+          type: array
+          description: The folders and volumes of its own left out of this backup, each by its AppPart's path. Everything it brings is backed up otherwise.
+          items:
+            type: string
+        commands:
+          type: object
+          description: |
+            Only for apps: a command for each container that has one, such as
+            a database dump, by the container's name; "" is the first to
+            start. They are run with sh -c one after the other, in the order
+            the containers start, before the app is stopped or read; 2000
+            characters at most each. When one fails the others still run and
+            the app is backed up all the same, with a warning.
+          additionalProperties:
+            type: string
+    AppMode:
+      type: string
+      description: |
+        stop: stopped while its data is read, and started straight after.
+        keep, only for apps: read while it runs. pause and snapshot, only for
+        virtual machines: paused while its disks are read, or running on,
+        writing to a file beside each disk that is merged into it after.
+        A paused machine and a snapshot are as after a power cut, unless the
+        guest has QEMU's agent, which has a snapshot's files whole.
+      enum: [stop, keep, pause, snapshot]
+    Backup:
+      description: A backup job, with what it computes.
+      type: object
+      required: [id, name, settings, apps, folders, exclude, schedule, keep, extra_options, size, files]
+      properties:
+        id:
+          type: string
+          description: Made from its name when it is made, and kept when it is renamed; its backups carry it as their tag.
+        name:
+          type: string
+        settings:
+          type: boolean
+        apps:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupAppInput"
+        folders:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupFolder"
+        exclude:
+          type: array
+          items:
+            type: string
+        destination_id:
+          type: string
+          description: Absent for a backup that goes nowhere yet, which doesn't run.
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+        keep:
+          $ref: "#/components/schemas/KeepRule"
+        extra_options:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: What it protects, settings, apps and folders together, as last measured; 0 while the array is stopped.
+        files:
+          type: integer
+          format: int64
+        last_size:
+          type: integer
+          format: int64
+          description: What its last run at its destination read; size less this is about what the next run reads anew. Absent until its destination has been listed.
+        not_running:
+          type: string
+          description: Why it doesn't run, absent when it does.
+          enum: [nothing_included, no_destination]
+        next_run:
+          type: string
+          format: date-time
+        last_run:
+          $ref: "#/components/schemas/Run"
+      example:
+        id: documents-and-photos-m2xa
+        name: Documents and photos
+        settings: false
+        apps:
+          - {id: "container:paperless-ngx", mode: stop}
+        folders:
+          - {path: /mnt/user/photos, kind: share, label: photos, size: 268435456000, files: 48211}
+        exclude: ["*.tmp"]
+        destination_id: d1
+        schedule: {frequency: daily, time: "03:00"}
+        keep: {preset: recommended, days: 7, weeks: 4, months: 12, years: 0}
+        extra_options: ""
+        size: 270582939648
+        files: 49873
+        next_run: "2026-12-24T02:00:00Z"
+    BackupFolder:
+      description: A folder in a backup.
+      type: object
+      required: [path, kind, label]
+      properties:
+        path:
+          type: string
+        kind:
+          type: string
+          description: share is a whole share.
+          enum: [share, folder]
+        label:
+          type: string
+          description: The folder as the owner knows it, such as documents/Taxes, or "Cache pool › transcode".
+        size:
+          type: integer
+          format: int64
+        files:
+          type: integer
+          format: int64
+        measured:
+          type: string
+          format: date-time
+        apps:
+          type: array
+          description: The names of the apps that write here; it is read while they run.
+          items:
+            type: string
+        machines:
+          type: array
+          description: The names of the running virtual machines whose disks are here, which change while they are read.
+          items:
+            type: string
+        part_of_share:
+          type: string
+          description: For a folder on a pool or a disk that is part of a share, the share; what the share has elsewhere isn't in it.
+        missing:
+          type: boolean
+          description: It isn't there now.
+    MeasureRequest:
+      type: object
+      description: The folders to measure.
+      required: [paths]
+      properties:
+        paths:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+      example: {paths: [/mnt/user/documents]}
+    Measurement:
+      type: object
+      description: The folders measured, in the order asked.
+      required: [folders]
+      properties:
+        folders:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupFolder"
+      example:
+        folders:
+          - {path: /mnt/user/documents, kind: share, label: documents, size: 86400000000, files: 61204, apps: [paperless-ngx]}
+    RunRequest:
+      description: The backups to run now.
+      type: object
+      required: [backup_ids]
+      properties:
+        backup_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        copies:
+          type: boolean
+          description: Then run the copies that run after them.
+          default: true
+      example: {backup_ids: [server-and-apps-k7qd], copies: true}
+    CopyList:
+      description: The copies.
+      type: object
+      required: [copies]
+      properties:
+        copies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Copy"
+      example:
+        copies:
+          - id: c1
+            name: ""
+            from_id: d1
+            to_id: d2
+            all: true
+            backup_ids: []
+            when: {mode: after}
+            keep: {preset: same, days: 0, weeks: 0, months: 0, years: 0}
+            extra_options: ""
+            carries: [server-and-apps-k7qd]
+            waiting: 0
+            state: up_to_date
+    CopyInput:
+      description: A copy's fields; on a change, those to change.
+      type: object
+      properties:
+        name:
+          type: string
+          description: 60 characters at most; empty to name it after its two ends.
+        from_id:
+          type: string
+        to_id:
+          type: string
+        all:
+          type: boolean
+          description: Every backup on From, including ones added later; otherwise backup_ids.
+        backup_ids:
+          type: array
+          items:
+            type: string
+        when:
+          $ref: "#/components/schemas/CopyWhen"
+        keep:
+          $ref: "#/components/schemas/KeepRule"
+        extra_options:
+          type: string
+          description: The owner's options for restic, added to each copy command the job runs, after those of its two destinations. Only what a destination takes is allowed. 1000 characters at most.
+      example: {from_id: d1, to_id: d2, all: true, when: {mode: after}}
+    CopyWhen:
+      description: When a copy runs.
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          description: "after: after each backup to From that it carries. schedule: at schedule. manual: only with RunCopy."
+          enum: [after, schedule, manual]
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+    Copy:
+      description: A copy job, with what it computes.
+      type: object
+      required: [id, name, from_id, to_id, all, backup_ids, when, keep, extra_options, carries, waiting, state]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Empty when it is named after its two ends.
+        from_id:
+          type: string
+        to_id:
+          type: string
+        all:
+          type: boolean
+        backup_ids:
+          type: array
+          items:
+            type: string
+        when:
+          $ref: "#/components/schemas/CopyWhen"
+        keep:
+          $ref: "#/components/schemas/KeepRule"
+        extra_options:
+          type: string
+        carries:
+          type: array
+          description: The backups it carries now, those going to From that it takes.
+          items:
+            type: string
+        waiting:
+          type: integer
+          description: Backups on From that To lacks.
+        waiting_size:
+          type: integer
+          format: int64
+        state:
+          type: string
+          description: |
+            up_to_date (To has every backup up to up_to); copying; queued;
+            not_run; nothing_to_copy (no backup it carries goes to From);
+            waiting (From or To is away: waiting_for says which); behind (its
+            last copy failed: problem says why); not_copied (backups wait for
+            RunCopy, for one run by hand).
+          enum: [up_to_date, copying, queued, not_run, nothing_to_copy, waiting, behind, not_copied]
+        problem:
+          type: string
+          description: For behind, why, in the owner's words.
+        waiting_for:
+          type: string
+          description: For waiting, the id of the destination away, from_id or to_id.
+        up_to:
+          type: string
+          format: date-time
+        next_run:
+          type: string
+          format: date-time
+        last_run:
+          $ref: "#/components/schemas/Run"
+      example:
+        id: c1
+        name: ""
+        from_id: d1
+        to_id: d2
+        all: true
+        backup_ids: []
+        when: {mode: after}
+        keep: {preset: same, days: 0, weeks: 0, months: 0, years: 0}
+        extra_options: ""
+        carries: [server-and-apps-k7qd, documents-and-photos-m2xa]
+        waiting: 0
+        state: up_to_date
+        up_to: "2026-12-23T02:14:09Z"
+    AppList:
+      description: Docker's and the VM manager's state, and the apps and virtual machines a backup can include.
+      type: object
+      required: [docker, vms, apps]
+      properties:
+        docker:
+          $ref: "#/components/schemas/Docker"
+        vms:
+          $ref: "#/components/schemas/Docker"
+        apps:
+          type: array
+          items:
+            $ref: "#/components/schemas/App"
+      example:
+        docker: {state: "on"}
+        vms: {state: "on"}
+        apps:
+          - id: "container:paperless-ngx"
+            name: paperless-ngx
+            kind: container
+            icon: true
+            installed: true
+            running: true
+            containers: [paperless-ngx]
+            images: {paperless-ngx: "ghcr.io/paperless-ngx/paperless-ngx:latest"}
+            size: 2100000000
+            files: 6120
+            parts:
+              - {kind: template, label: my-paperless-ngx.xml, path: /boot/config/plugins/dockerMan/templates-user/my-paperless-ngx.xml, size: 6144, files: 1}
+              - {kind: folder, label: appdata/paperless-ngx, path: /mnt/user/appdata/paperless-ngx, size: 2100000000, files: 6119, mounts: [{container: paperless-ngx, target: /usr/src/paperless/data}]}
+              - {kind: files, label: documents/paperless, path: /mnt/user/documents/paperless, share: documents, mounts: [{container: paperless-ngx, target: /usr/src/paperless/media}]}
+            backup_ids: [server-and-apps-k7qd]
+    App:
+      description: A container, a compose stack or a virtual machine, and what it brings to a backup.
+      type: object
+      required: [id, name, kind, icon, installed, running, containers, parts, backup_ids]
+      properties:
+        id:
+          type: string
+          description: container:<name>, a stack's name, or vm:<name>.
+        name:
+          type: string
+          description: The container's, the stack's or the virtual machine's name.
+        kind:
+          type: string
+          enum: [container, stack, vm]
+        icon:
+          type: boolean
+          description: GetAppIcon has one.
+        installed:
+          type: boolean
+          description: Docker or libvirt has it; false for one only backups still hold.
+        running:
+          type: boolean
+        containers:
+          type: array
+          description: Its containers' names, in the order they start.
+          items:
+            type: string
+        images:
+          type: object
+          description: What its containers were made from, by their names; absent for a virtual machine.
+          additionalProperties:
+            type: string
+        size:
+          type: integer
+          format: int64
+          description: What it brings, its parts together, nothing left out.
+        files:
+          type: integer
+          format: int64
+        measured:
+          type: string
+          format: date-time
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppPart"
+        backup_ids:
+          type: array
+          description: The backups that hold it.
+          items:
+            type: string
+    AppPart:
+      description: One thing an app keeps, and whether it is brought.
+      type: object
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          description: |
+            template (what Unraid makes its container from), project (a
+            stack's compose files), folder (a folder it keeps its data in),
+            volume (a Docker volume), files (a folder in a share it also
+            writes to: not brought with it, but can be added as a folder),
+            reads (a folder it only reads, not brought), unsupported (not
+            backed up: reason says why). A virtual machine has disk (a file
+            that is one of its disks, or a snapshot of one), nvram, tpm and
+            unsupported.
+          enum: [template, project, folder, volume, files, reads, disk, nvram, tpm, unsupported]
+        label:
+          type: string
+          description: As the owner knows it, such as appdata/plex, the volume's name, or my-plex.xml.
+        path:
+          type: string
+          description: Its folder or file on this server.
+        share:
+          type: string
+          description: For files and reads, the share it is in.
+        size:
+          type: integer
+          format: int64
+        files:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          description: For unsupported, why, in the owner's words.
+        mounts:
+          type: array
+          description: |
+            Where it is in the app's containers, first in the one it is of.
+            Two containers can have the same folder, or one a folder in the
+            other's: it is one part, backed up and counted once.
+          items:
+            $ref: "#/components/schemas/AppMount"
+    AppMount:
+      description: A container that has one of its app's parts.
+      type: object
+      required: [container, target]
+      properties:
+        container:
+          type: string
+        path:
+          type: string
+          description: The folder it has, when that is only one inside the part.
+        target:
+          type: string
+          description: Where it is in the container.
+        read_only:
+          type: boolean
+    Places:
+      description: The places folders are in.
+      type: object
+      required: [shares, pools, disks, devices]
+      properties:
+        shares:
+          type: array
+          items:
+            $ref: "#/components/schemas/Place"
+        pools:
+          type: array
+          items:
+            $ref: "#/components/schemas/Place"
+        disks:
+          type: array
+          description: The array's disks.
+          items:
+            $ref: "#/components/schemas/Place"
+        devices:
+          type: array
+          description: Disks the Unassigned Devices plugin has mounted, at /mnt/disks.
+          items:
+            $ref: "#/components/schemas/Place"
+        settings:
+          $ref: "#/components/schemas/SettingsSize"
+      example:
+        shares:
+          - {name: photos, label: photos, path: /mnt/user/photos, size: 268435456000, files: 48211}
+        pools:
+          - {name: cache, label: Cache pool, path: /mnt/cache, size: 1000204886016, free: 640131129344, file_system: btrfs}
+        disks:
+          - {name: disk3, label: Array disk 3, path: /mnt/disk3, size: 14000519643136, free: 6310000000000, file_system: xfs}
+        devices:
+          - {name: Elements, label: WD Elements 14 TB, path: /mnt/disks/Elements, size: 14000519643136, free: 3660000000000, file_system: xfs, usb: true}
+        settings: {size: 1100000000, files: 2140}
+    SettingsSize:
+      description: What a backup of this server's settings holds.
+      type: object
+      required: [size, files]
+      properties:
+        size:
+          type: integer
+          format: int64
+        files:
+          type: integer
+          format: int64
+    Place:
+      description: A share, a pool, an array disk or an Unassigned Devices disk that is there now.
+      type: object
+      required: [name, label, path]
+      properties:
+        name:
+          type: string
+          description: The share's, the pool's or the disk's, the last part of its path.
+        label:
+          type: string
+          description: As the owner knows it, such as "Cache pool", "Array disk 3" or "WD Elements 14 TB".
+        path:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: For shares, what is in it; for the others, their size.
+        files:
+          type: integer
+          format: int64
+        measured:
+          type: string
+          format: date-time
+        free:
+          type: integer
+          format: int64
+        file_system:
+          type: string
+        usb:
+          type: boolean
+        exclusive:
+          type: boolean
+          description: For shares, the whole of it is on one pool.
+    PickFor:
+      type: string
+      description: "What the folder picker chooses: a folder for a backup, a restore's target, or the data folder."
+      enum: [backup, restore, data]
+    FolderList:
+      description: A folder and the folders in it.
+      type: object
+      required: [path, label, pickable, folders]
+      properties:
+        path:
+          type: string
+        label:
+          type: string
+          description: The folder written out, such as "Cache pool › appdata".
+        pickable:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/PickReason"
+        text:
+          type: string
+          description: For reason, the same in the owner's words, such as "Backups are stored here.".
+        share:
+          type: string
+          description: For part_of_share, the share.
+        apps:
+          type: array
+          description: For app_writes, the apps' names.
+          items:
+            type: string
+        folders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Folder"
+      example:
+        path: /mnt/user/photos
+        label: photos
+        pickable: true
+        folders:
+          - {name: "2026", path: /mnt/user/photos/2026, pickable: true}
+    Folder:
+      description: A folder in the picker.
+      type: object
+      required: [name, path, pickable]
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        pickable:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/PickReason"
+        text:
+          type: string
+          description: For reason, the same in the owner's words.
+        share:
+          type: string
+          description: For part_of_share, the share.
+        apps:
+          type: array
+          description: For app_writes, the apps' names.
+          items:
+            type: string
+      example: {name: restored, path: /mnt/user/documents/restored, pickable: true}
+    NewFolder:
+      description: The folder to make.
+      type: object
+      required: [path]
+      properties:
+        path:
+          type: string
+      example: {path: /mnt/user/documents/restored}
+    PickReason:
+      type: string
+      description: |
+        Why a folder can't be chosen, or what happens when it is:
+        choose_deeper (/mnt, /mnt/user, a whole pool or disk: choose a share
+        or a folder in it); in_backup (the backup already has it, or a folder
+        it is in); holds_backups (a destination's folder, or inside one);
+        system_data (Docker's, the virtual machines' or this plugin's own);
+        app_data (appdata: add the containers instead); not_on_disk (for the
+        data folder, below /mnt/user); not_there (no such folder); remote
+        (choosable: on another server, read over the network); app_writes
+        (choosable: apps write here, and it is read while they run);
+        part_of_share (choosable: only what the share has on this pool or
+        disk).
+      enum: [choose_deeper, in_backup, holds_backups, system_data, app_data, not_on_disk, not_there, remote, app_writes, part_of_share]
+    RunList:
+      description: Runs.
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Run"
+      example:
+        runs:
+          - {id: r1207, kind: backup, state: queued, trigger: user, job_id: server-and-apps-k7qd, job_name: Server and apps, destination_id: d1, destination_name: USB disk, queued: "2026-12-23T18:02:11Z"}
+    Run:
+      description: "One piece of work in Activity: a backup, a copy, a tidy-up, a check, a restore or a repair."
+      type: object
+      required: [id, kind, state, trigger, queued]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          description: pause and resume are the owner pausing or resuming backups, kept in Activity.
+          enum: [backup, copy, tidy, check, restore, repair, pause, resume]
+        state:
+          type: string
+          description: waiting is a run that couldn't start (its destination away, the array stopped, the mover running); it runs when it can, and detail says what it waits for.
+          enum: [queued, running, done, warnings, failed, stopped, waiting]
+        trigger:
+          type: string
+          description: "schedule; user; missed (due while the server was off); array (due while the array was stopped); after (after the backup it copies)."
+          enum: [schedule, user, missed, array, after]
+        job_id:
+          type: string
+          description: The backup's or copy's id.
+        job_name:
+          type: string
+          description: Its name when it ran; empty for a copy named after its two ends.
+        destination_id:
+          type: string
+          description: Where a backup goes, where a copy goes to, what is checked, tidied or repaired, where a restore comes from.
+        destination_name:
+          type: string
+        from_id:
+          type: string
+          description: Where a copy or a repair takes backups from.
+        from_name:
+          type: string
+        first:
+          type: boolean
+          description: A backup's first to its destination, which sends everything.
+        full_read:
+          type: boolean
+          description: For backup, its shares were read in full.
+        queued:
+          type: string
+          format: date-time
+        started:
+          type: string
+          format: date-time
+        finished:
+          type: string
+          format: date-time
+        added:
+          type: integer
+          format: int64
+          description: For backup, the new data it stored.
+        files_new:
+          type: integer
+          format: int64
+        files_changed:
+          type: integer
+          format: int64
+        unreadable:
+          type: integer
+          description: Files it couldn't read.
+        carried:
+          type: array
+          description: For copy, the names of the backups it carried.
+          items:
+            type: string
+        copied:
+          type: integer
+          description: For copy, the backups it copied; for repair, the damaged backups it got back whole.
+        sent:
+          type: integer
+          format: int64
+        removed:
+          type: integer
+          description: For tidy, expired backups removed.
+        freed:
+          type: integer
+          format: int64
+        unused:
+          type: integer
+          format: int64
+          description: For tidy without downloading, the room left unused.
+        downloaded:
+          type: integer
+          format: int64
+        percent:
+          type: integer
+          description: For check, and the check that ends a repair, how much it read back.
+        read:
+          type: integer
+          format: int64
+        damaged:
+          type: integer
+          description: For check, and the check that ends a repair, the pieces that didn't match.
+        restore:
+          $ref: "#/components/schemas/RestoreInfo"
+        detail:
+          type: string
+          description: For warnings, failed, stopped and waiting, what happened, in the owner's words.
+        steps:
+          type: array
+          description: A backup's sources in turn, the backups a copy sends, or the damaged backups a repair mends.
+          items:
+            $ref: "#/components/schemas/RunStep"
+        progress:
+          $ref: "#/components/schemas/RunProgress"
+      example: {id: r1206, kind: backup, state: done, trigger: schedule, job_id: server-and-apps-k7qd, job_name: Server and apps, destination_id: d1, destination_name: USB disk, queued: "2026-12-23T02:00:00Z", started: "2026-12-23T02:00:00Z", finished: "2026-12-23T02:00:42Z", added: 1843200, files_new: 3, files_changed: 21}
+    RunStep:
+      description: One source or backup in a run.
+      type: object
+      required: [kind, name, label, state]
+      properties:
+        kind:
+          type: string
+          enum: [settings, app, folder, backup]
+        name:
+          type: string
+          description: The app's id, the folder's path, or the backup's id.
+        label:
+          type: string
+          description: The app's name, the folder written out, or the backup's name.
+        state:
+          type: string
+          description: skipped is a source left out this time, such as an app while Docker is off; detail says why.
+          enum: [waiting, running, done, warnings, failed, skipped]
+        mode:
+          $ref: "#/components/schemas/AppMode"
+        at:
+          type: string
+          format: date-time
+          description: For backup, the date of the backup copied or mended.
+        added:
+          type: integer
+          format: int64
+        files_new:
+          type: integer
+          format: int64
+        files_changed:
+          type: integer
+          format: int64
+        detail:
+          type: string
+    RunProgress:
+      description: A running run's live numbers.
+      type: object
+      required: [permille]
+      properties:
+        permille:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        step:
+          type: integer
+          description: The step under way, an index into steps.
+        files_done:
+          type: integer
+          format: int64
+        files_total:
+          type: integer
+          format: int64
+        bytes_done:
+          type: integer
+          format: int64
+          description: For a backup, what it has read so far of the source under way (what of it is new is known when the source is done, as its step's added); sent for a copy, put back for a restore.
+        bytes_total:
+          type: integer
+          format: int64
+          description: What that comes to; for a backup, all of the source under way, an estimate until it has all been looked at.
+        backups_done:
+          type: integer
+        backups_total:
+          type: integer
+        speed:
+          type: integer
+          format: int64
+          description: Bytes a second.
+        seconds_left:
+          type: integer
+        reading:
+          type: string
+          description: The folder or file read or put back now, written out.
+    RestoreInfo:
+      description: What a restore put back.
+      type: object
+      required: [items, snapshot_time, existing]
+      properties:
+        items:
+          type: array
+          description: What was chosen, written out, or the app's name.
+          items:
+            type: string
+        item_kinds:
+          type: array
+          description: What each of items is, in the same order.
+          items:
+            type: string
+            enum: [file, folder, app, settings]
+        snapshot_time:
+          type: string
+          format: date-time
+          description: The date it came back as.
+        to:
+          type: string
+          description: For what was restored into a folder, the folder.
+        existing:
+          $ref: "#/components/schemas/Existing"
+        files:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int64
+        renamed:
+          type: integer
+          description: Files that were there and different, kept beside as "… (before restore)".
+        aside:
+          type: array
+          description: For an app, where its folders as they were before are.
+          items:
+            type: string
+    RunDetails:
+      description: A run with its files and its log.
+      allOf:
+        - $ref: "#/components/schemas/Run"
+        - type: object
+          required: [unreadable_files, damaged_files, log]
+          properties:
+            unreadable_files:
+              type: array
+              items:
+                $ref: "#/components/schemas/UnreadableFile"
+            damaged_files:
+              type: array
+              description: For check, the files that use the damaged pieces; for repair, those that lost what was in them.
+              items:
+                $ref: "#/components/schemas/DamagedFile"
+            log:
+              type: array
+              items:
+                $ref: "#/components/schemas/LogLine"
+            repair_from:
+              type: string
+              description: For the last check of a destination, when it found damage not yet repaired, the destination to repair it from, as the attention item's repair_from; absent when none holds the same backups.
+            repair_empty:
+              type: integer
+              description: For the same check, how many backups its repair stopped over, as nothing can be read of them; repair with drop_empty removes them.
+      example:
+        id: r1206
+        kind: backup
+        state: done
+        trigger: schedule
+        job_id: server-and-apps-k7qd
+        job_name: Server and apps
+        queued: "2026-12-23T02:00:00Z"
+        started: "2026-12-23T02:00:00Z"
+        finished: "2026-12-23T02:00:42Z"
+        unreadable_files: []
+        damaged_files: []
+        log:
+          - {at: "2026-12-23T02:00:42Z", text: Backed up this server's settings.}
+    UnreadableFile:
+      description: A file a backup couldn't read.
+      type: object
+      required: [path, label, reason]
+      properties:
+        path:
+          type: string
+        label:
+          type: string
+        reason:
+          type: string
+          description: Why, and what to do, in the owner's words.
+    DamagedFile:
+      description: A file that uses damaged pieces.
+      type: object
+      required: [label, backup_name, count]
+      properties:
+        label:
+          type: string
+        backup_name:
+          type: string
+        count:
+          type: integer
+          description: Older backups that hold it damaged.
+        first:
+          type: string
+          format: date-time
+        last:
+          type: string
+          format: date-time
+    LogLine:
+      description: A line of a run's log.
+      type: object
+      required: [at, text]
+      properties:
+        at:
+          type: string
+          format: date-time
+        text:
+          type: string
+          description: In the owner's words.
+    ActivityPage:
+      description: Finished runs, newest first.
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Run"
+        next:
+          type: string
+          description: The before of the next page; absent at the end.
+      example:
+        runs:
+          - {id: r1206, kind: backup, state: done, trigger: schedule, job_id: server-and-apps-k7qd, job_name: Server and apps, queued: "2026-12-23T02:00:00Z"}
+        next: r1206
+    RestoreSourceList:
+      description: What can be restored.
+      type: object
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestoreSource"
+      example:
+        sources:
+          - kind: folder
+            source: folder:9f2c41d07be3a658
+            name: /mnt/user/photos
+            label: photos
+            folder_kind: share
+            in_place: true
+            size: 268435456000
+            holders:
+              - {backup_id: documents-and-photos-m2xa, backup_name: Documents and photos, host: tower-m3xe, this_server: true, destination_id: d1, destination_name: USB disk, copied: false, away: false}
+    RestoreSource:
+      description: Something that can be restored.
+      type: object
+      required: [kind, source, name, label, in_place, holders]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SourceKind"
+        source:
+          type: string
+          description: What its backups are found by, such as app:container:plex, vm:Windows 11 or folder:9f2c41d07be3a658.
+        name:
+          type: string
+          description: The folder's path, or the app's id.
+        label:
+          type: string
+          description: The folder written out, or the app's name.
+        folder_kind:
+          type: string
+          enum: [share, folder]
+        in_place:
+          type: boolean
+          description: It can go back where it was on this server; otherwise only into a folder.
+        size:
+          type: integer
+          format: int64
+        holders:
+          type: array
+          description: The backups that hold it and where, quickest first.
+          items:
+            $ref: "#/components/schemas/Holder"
+    Holder:
+      description: A backup that holds a source, and where.
+      type: object
+      required: [backup_id, backup_name, host, this_server, destination_id, destination_name, copied, away]
+      properties:
+        backup_id:
+          type: string
+        backup_name:
+          type: string
+          description: Its name, or its id for a backup this server doesn't have.
+        host:
+          type: string
+          description: The id of the server that made it, such as tower-m3xe.
+        this_server:
+          type: boolean
+          description: This server made it.
+        destination_id:
+          type: string
+        destination_name:
+          type: string
+        copied:
+          type: boolean
+          description: There by a copy.
+        away:
+          type: boolean
+          description: The destination can't be reached now.
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+    SnapshotList:
+      description: The dates a source can come back from.
+      type: object
+      required: [snapshots]
+      properties:
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Snapshot"
+      example:
+        snapshots:
+          - {id: 4f1c2a9be07d, time: "2026-12-23T02:14:09Z", kept: latest}
+    Snapshot:
+      description: A date a source can come back from.
+      type: object
+      required: [id, time, kept]
+      properties:
+        id:
+          type: string
+        time:
+          type: string
+          format: date-time
+        kept:
+          type: string
+          description: Why it is kept, by the shortest of its keep rule's spans that keeps it; latest for the newest, first for the oldest held.
+          enum: [latest, every, week, month, year, first]
+    SnapshotFolder:
+      description: A folder as it was on a date.
+      type: object
+      required: [path, entries]
+      properties:
+        path:
+          type: string
+        label:
+          type: string
+        entries:
+          type: array
+          description: Folders first, then files, each by name.
+          items:
+            $ref: "#/components/schemas/SnapshotEntry"
+      example:
+        path: /mnt/user/photos
+        label: photos
+        entries:
+          - {name: "2026", path: /mnt/user/photos/2026, kind: folder, now: there}
+          - {name: cover.jpg, path: /mnt/user/photos/cover.jpg, kind: file, size: 482113, modified: "2026-08-14T09:12:00Z", now: missing}
+    SnapshotEntry:
+      description: A file or folder as it was on a date.
+      type: object
+      required: [name, path, kind]
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        kind:
+          type: string
+          enum: [folder, file]
+        size:
+          type: integer
+          format: int64
+        modified:
+          type: string
+          format: date-time
+        changed:
+          type: boolean
+          description: New or different since the date before.
+        now:
+          type: string
+          description: "How it is now where it was: missing; same (a file of the same size and time); there (different, or a folder, whose files aren't compared). Only there makes Existing matter."
+          enum: [missing, same, there]
+    Search:
+      description: What to look for in every backup.
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          description: Part of a file's name, any case; two characters at least.
+      example: {query: invoice}
+    SearchResult:
+      type: object
+      description: A search's result.
+      required: [hits]
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchHit"
+      example:
+        hits:
+          - {name: invoice-0412.pdf, path: /mnt/user/documents/invoice-0412.pdf, label: documents, size: 88213, destination_id: d1, backup_id: documents-and-photos-m2xa, backup_name: Documents and photos, host: tower-m3xe, source: folder:51c0aa3e97d2f846, snapshot: 4f1c2a9be07d, dates: 12, first: "2026-04-13T01:00:00Z", last: "2026-12-23T02:14:09Z"}
+    SearchHit:
+      description: A file found.
+      type: object
+      required: [name, path, label, destination_id, backup_id, backup_name, host, source, snapshot, dates, first, last]
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        label:
+          type: string
+          description: The folder it is in, written out.
+        size:
+          type: integer
+          format: int64
+        destination_id:
+          type: string
+        backup_id:
+          type: string
+        backup_name:
+          type: string
+        host:
+          type: string
+          description: The server that made the backup, as Holder.host has it; another one can have a backup of the same id.
+        source:
+          type: string
+        snapshot:
+          type: string
+          description: The newest date that holds it.
+        dates:
+          type: integer
+          description: The dates that hold it.
+        first:
+          type: string
+          format: date-time
+        last:
+          type: string
+          format: date-time
+    Existing:
+      type: string
+      description: "What to do with a file that is there and different: keep_both (it is renamed \"… (before restore)\"), replace, or skip (only what is missing comes back)."
+      enum: [keep_both, replace, skip]
+    FilesRestore:
+      description: The files to restore.
+      type: object
+      required: [destination_id, snapshot, paths, existing]
+      properties:
+        destination_id:
+          type: string
+        snapshot:
+          type: string
+        paths:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        folder:
+          type: string
+          description: The folder to put them in; absent for where they were.
+        existing:
+          $ref: "#/components/schemas/Existing"
+      example: {destination_id: d1, snapshot: 4f1c2a9be07d, paths: [/mnt/user/photos/cover.jpg], existing: keep_both}
+    AppRestore:
+      description: The app to restore.
+      type: object
+      required: [destination_id, snapshot, app]
+      properties:
+        destination_id:
+          type: string
+        snapshot:
+          type: string
+        app:
+          type: string
+          description: The app's or the virtual machine's id, RestoreSource.name.
+        folder:
+          type: string
+          description: Put its files in this folder instead, made if it isn't there, and leave Docker alone.
+        accept:
+          type: boolean
+          description: The owner has seen what a problem:needs-consent listed and wants the app all the same.
+          default: false
+      example: {destination_id: d1, snapshot: 4f1c2a9be07d, app: "container:paperless-ngx"}
+    SettingsRestore:
+      description: A server's settings to restore, into folder or, with paths, in place.
+      type: object
+      required: [destination_id, snapshot]
+      properties:
+        destination_id:
+          type: string
+        snapshot:
+          type: string
+        folder:
+          type: string
+          description: The folder to put them in, made if it isn't there.
+        paths:
+          type: array
+          description: The files and folders to put back where they were, below /boot/config, as SettingsPart.paths has them.
+          items:
+            type: string
+        assignments:
+          type: boolean
+          description: Put back config/super.dat, the disk assignments, too. Left out otherwise, whatever paths says; old assignments can start the array wrongly.
+          default: false
+      example: {destination_id: d1, snapshot: 4f1c2a9be07d, paths: [/boot/config/shares]}
+    SettingsPartList:
+      description: The parts of a server's settings.
+      type: object
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingsPart"
+      example:
+        parts:
+          - {part: shares, paths: [/boot/config/shares]}
+    SettingsPart:
+      description: Files on the boot device that belong together.
+      type: object
+      required: [part, paths]
+      properties:
+        part:
+          type: string
+          description: "plugins includes templates. assignments is put back only with SettingsRestore.assignments."
+          enum: [shares, templates, plugins, users, network, vpn, identity, assignments]
+        paths:
+          type: array
+          description: Those the backup holds.
+          items:
+            type: string
+    StateChanged:
+      x-event-type: state
+      description: A new state, whole.
+      allOf:
+        - $ref: "#/components/schemas/Status"
+    SettingsChanged:
+      x-event-type: settings.changed
+      description: The settings, whole.
+      allOf:
+        - $ref: "#/components/schemas/Settings"
+    DestinationEvent:
+      description: Which destination.
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+      example: {id: d1}
+    DestinationChanged:
+      description: A destination was added or changed, or its state, space or last check did.
+      x-event-type: destination.changed
+      allOf:
+        - $ref: "#/components/schemas/DestinationEvent"
+    DestinationRemoved:
+      description: A destination was removed.
+      x-event-type: destination.removed
+      allOf:
+        - $ref: "#/components/schemas/DestinationEvent"
+    JobEvent:
+      description: Which job.
+      type: object
+      required: [kind, id]
+      properties:
+        kind:
+          $ref: "#/components/schemas/JobKind"
+        id:
+          type: string
+      example: {kind: backup, id: server-and-apps-k7qd}
+    JobChanged:
+      description: A backup or a copy was made or changed, or what it computes did, such as its size or next run.
+      x-event-type: job.changed
+      allOf:
+        - $ref: "#/components/schemas/JobEvent"
+    JobRemoved:
+      description: A backup or a copy was removed.
+      x-event-type: job.removed
+      allOf:
+        - $ref: "#/components/schemas/JobEvent"
+    RunChanged:
+      x-event-type: run.changed
+      description: A run was queued, started, moved to its next step, or finished.
+      allOf:
+        - $ref: "#/components/schemas/Run"
+    RunProgressed:
+      description: A running run's live numbers, about once a second.
+      x-event-type: run.progress
+      type: object
+      required: [id, progress]
+      properties:
+        id:
+          type: string
+        progress:
+          $ref: "#/components/schemas/RunProgress"
+      example: {id: r1207, progress: {permille: 420, step: 0, bytes_done: 1048576, bytes_total: 2496000, speed: 104857600, seconds_left: 14}}
+    Event:
+      type: object
+      description: What is published to the nchan channel. An event says what changed; after one is missed, the page asks again for what it shows.
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          description: An x-event-type of this contract.
+          example: run.changed
+        subject:
+          type: string
+          description: The id of what it is about.
+          example: r1207
+        payload:
+          type: object
+          additionalProperties: true
+          example: {}
+      example: {type: destination.changed, subject: d1, payload: {id: d1}}
+    AppsChanged:
+      x-event-type: apps.changed
+      description: Docker's apps, or Docker's state, changed.
+      type: object
+    OperationUpdated:
+      x-event-type: operation.updated
+      description: An operation changed state. Its result isn't in the event; GetOperation has it.
+      allOf:
+        - $ref: "#/components/schemas/Operation"
+    OperationProgress:
+      x-event-type: operation.progress
+      description: Progress of a running operation, a few times a second at the most. GetOperation has the current value.
+      type: object
+      required: [id, progress_permille]
+      properties:
+        id:
+          type: string
+          example: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+        progress_permille:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          example: 420
+        message:
+          type: string
+          example: Signing in
+      example:
+        id: 01J9ZK6V7Q4R2M8X3C5N0B1T6W
+        progress_permille: 420
+        message: Signing in

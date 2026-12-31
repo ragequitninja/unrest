@@ -1,0 +1,3 @@
+{"message_type":"error","message":"error: error loading index 88fcf6269f2215fd458060b2a7eb8a726e2ccf8ebd2bce86651d102073ee6e4f: LoadRaw(\u003cindex/88fcf6269f\u003e): invalid data returned\n"}
+{"message_type":"error","message":"\nThe repository index is damaged and must be repaired. You must run `restic repair index' to correct this.\n\n"}
+{"message_type":"exit_error","code":1,"message":"Fatal: repository contains errors"}

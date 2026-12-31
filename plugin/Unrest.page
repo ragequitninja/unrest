@@ -1,0 +1,30 @@
+Menu="Tasks:65"
+Type="xmenu"
+Code="e91a"
+Markdown="false"
+---
+<?
+$root = '/plugins/@NAME@';
+$up   = @stream_socket_client('unix:///var/run/@NAME@/api.sock', $errno, $error, 2);
+?>
+<? if ($up): fclose($up); ?>
+<link rel="stylesheet" href="<? autov("$root/ui/app.css") ?>">
+<div id="@NAME@"
+     data-api="<?= $root ?>/include/api.php"
+     data-csrf="<?= htmlspecialchars(_var($var, 'csrf_token')) ?>"
+     data-theme="<?= htmlspecialchars($theme) ?>"
+     data-os-version="<?= htmlspecialchars(_var($var, 'version')) ?>"></div>
+<script type="module" src="<? autov("$root/ui/app.js") ?>"></script>
+<? else: ?>
+<p class="notice">The backup service isn't running</p>
+<p>Nothing is backed up until it is. Start it from the Terminal with <code>/usr/local/etc/rc.d/rc.@NAME@ restart</code>. If it stops again, Tools, System Log says why, in the lines with <code>@NAME@</code>.</p>
+<p>Backups already made are not affected. This page opens by itself when the service is back.</p>
+<script>
+setInterval(async () => {
+  try {
+    const answer = await fetch('<?= $root ?>/include/api.php?path=/v1/status');
+    if (answer.status !== 503) location.reload();
+  } catch {}
+}, 5000);
+</script>
+<? endif; ?>

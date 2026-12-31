@@ -1,0 +1,84 @@
+#!/bin/bash
+# Starts and stops the backup daemon.
+
+NAME=@NAME@
+BIN=/usr/local/sbin/$NAME
+RUN=/var/run/$NAME
+PID=$RUN/rc.pid
+
+running() {
+  local pid
+  pid=$(cat "$PID" 2>/dev/null) || return 1
+  grep -qz keep-running "/proc/$pid/cmdline" 2>/dev/null
+}
+
+# A daemon that dies at once is started less and less often, down to once a minute.
+keep_running() {
+  local child delay=1 since
+  exec > >(exec logger -t "$NAME" >/dev/null) 2>&1
+  echo $$ >"$PID"
+  trap 'trap "" TERM; kill -TERM "$child"; wait "$child"; rm -f "$PID"; exit 0' TERM
+  while :; do
+    since=$SECONDS
+    "$BIN" serve &
+    child=$!
+    wait "$child"
+    echo "ended with status $?"
+    ((SECONDS - since > 60)) && delay=1
+    sleep "$delay" &
+    child=$!
+    wait "$child"
+    delay=$((delay < 32 ? delay * 2 : 60))
+  done
+}
+
+start() {
+  if running; then
+    echo "$NAME is already running"
+    return
+  fi
+  install -d -m 700 "$RUN"
+  # The plugin manager reads this script's output until every process has let go of it.
+  setsid "$0" keep-running </dev/null &>/dev/null &
+  for _ in {1..50}; do
+    if curl -s -o /dev/null --max-time 2 --unix-socket "$RUN/api.sock" http://localhost/v1/status; then
+      echo "$NAME started"
+      return
+    fi
+    sleep 0.2
+  done
+  echo "$NAME has not answered yet. The system log says why"
+  return 1
+}
+
+# The daemon gives restic 20 seconds to end, then starts the apps it had stopped.
+stop() {
+  if ! running; then
+    echo "$NAME is not running"
+    return
+  fi
+  local pid
+  pid=$(cat "$PID")
+  kill -TERM "$pid"
+  for _ in {1..300}; do
+    if ! running; then
+      echo "$NAME stopped"
+      return
+    fi
+    sleep 0.2
+  done
+  kill -KILL -- "-$pid"
+  rm -f "$PID"
+  echo "$NAME had to be killed"
+}
+
+cd / || exit 1
+case $1 in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status)
+    if running; then echo "$NAME is running"; else echo "$NAME is not running"; exit 1; fi ;;
+  keep-running) keep_running ;;
+  *) echo "Usage: $0 start|stop|restart|status"; exit 1 ;;
+esac

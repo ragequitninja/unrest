@@ -1,0 +1,4 @@
+{"message_type":"error","message":"error for tree 1b0fd143:\n"}
+{"message_type":"error","message":"  decrypting blob \u003ctree/1b0fd143\u003e from pack 8657c0ac23a72f59391ab1d8e1970e67185a1cd8c899a42dac480b3b726132b0 failed: ciphertext verification failed\n"}
+{"message_type":"error","message":"\nThe repository is damaged and must be repaired. Please follow the troubleshooting guide at https://restic.readthedocs.io/en/stable/077_troubleshooting.html .\n\n"}
+{"message_type":"exit_error","code":1,"message":"Fatal: repository contains errors"}

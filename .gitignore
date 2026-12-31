@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/.dev/
+.idea/
+.DS_Store

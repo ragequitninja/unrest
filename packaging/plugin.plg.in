@@ -1,0 +1,103 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN>
+
+<PLUGIN
+  name="@NAME@"
+  author="@AUTHOR@"
+  version="@VERSION@"
+  pluginURL="@PLUGIN_URL@"
+  support="@SUPPORT_URL@"
+  launch="Unrest"
+  icon="icon.png"
+  min="@MIN_UNRAID@"
+>
+
+<CHANGES>
+<![CDATA[
+@CHANGES@
+]]>
+</CHANGES>
+
+<!-- Files come first, so that nothing is stopped until everything is here. -->
+
+<FILE Name="/boot/config/plugins/@NAME@/@PACKAGE@">
+<URL>@PACKAGE_URL@</URL>
+<SHA256>@PACKAGE_SHA256@</SHA256>
+</FILE>
+
+<FILE Name="/boot/config/plugins/@NAME@/@RESTIC_FILE@">
+<URL>https://github.com/restic/restic/releases/download/v@RESTIC_VERSION@/@RESTIC_FILE@</URL>
+<SHA256>@RESTIC_SHA256@</SHA256>
+</FILE>
+
+<!-- Unraid Connect uploads /boot/config unencrypted, except what git ignores. -->
+<FILE Name="/boot/config/plugins/@NAME@/.gitignore">
+<INLINE>
+secrets/
+</INLINE>
+</FILE>
+
+<!-- Runs at every boot too, before the array and perhaps without a network. -->
+<FILE Run="/bin/bash">
+<INLINE>
+<![CDATA[
+BOOT=/boot/config/plugins/@NAME@
+LIBEXEC=/usr/local/libexec/@NAME@
+RC=/usr/local/etc/rc.d/rc.@NAME@
+
+[[ -x $RC ]] && $RC stop
+
+if ! upgradepkg --install-new --reinstall "$BOOT/@PACKAGE@"; then
+  [[ -x $RC ]] && $RC start
+  exit 1
+fi
+
+mkdir -p "$LIBEXEC"
+if ! bzip2 -dc "$BOOT/@RESTIC_FILE@" >"$LIBEXEC/restic.new"; then
+  echo "restic could not be unpacked. Is the root filesystem full?"
+  exit 1
+fi
+chmod 755 "$LIBEXEC/restic.new"
+mv "$LIBEXEC/restic.new" "$LIBEXEC/restic"
+[[ -e /usr/local/bin/restic ]] || ln -sf "$LIBEXEC/restic" /usr/local/bin/restic
+
+for FILE in "$BOOT"/@NAME@-*.txz "$BOOT"/restic_*.bz2; do
+  case ${FILE##*/} in
+    @PACKAGE@ | @RESTIC_FILE@) ;;
+    *) rm -f "$FILE" ;;
+  esac
+done
+
+# A failure here must not fail the install: the plugin manager would drop the plugin from the next boot.
+$RC start
+
+echo
+echo "@NAME@ @VERSION@ is installed. It is the Unrest tab."
+exit 0
+]]>
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+<![CDATA[
+BOOT=/boot/config/plugins/@NAME@
+LIBEXEC=/usr/local/libexec/@NAME@
+
+/usr/local/etc/rc.d/rc.@NAME@ stop
+removepkg @NAME@
+
+[[ $(readlink /usr/local/bin/restic) == "$LIBEXEC/restic" ]] && rm -f /usr/local/bin/restic
+rm -rf "$LIBEXEC" /usr/local/emhttp/plugins/@NAME@ /var/run/@NAME@ /var/lib/@NAME@
+rm -f "$BOOT"/@NAME@-*.txz "$BOOT"/restic_*.bz2
+
+echo
+echo "@NAME@ is removed. Backups already made are not touched."
+echo "The settings and the recovery keys are still in $BOOT, and installing again carries on with them."
+echo "A backup can't be opened without its recovery key: write the keys down before deleting that folder."
+exit 0
+]]>
+</INLINE>
+</FILE>
+
+</PLUGIN>

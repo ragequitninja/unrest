@@ -1,0 +1,19 @@
+name: restic's signature
+
+on:
+  push:
+    paths: [packaging/product.env, packaging/restic-key.asc, packaging/check-restic.sh]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: packaging/check-restic.sh

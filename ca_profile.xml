@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>OWNER: a line about you, shown beside your plugins.</Profile>
+  <Icon>https://raw.githubusercontent.com/ragequitninja/unrest/main/plugin/images/icon.png</Icon>
+  <WebPage>https://github.com/ragequitninja/unrest</WebPage>
+</CommunityApplications>

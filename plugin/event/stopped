@@ -1,0 +1,3 @@
+#!/bin/bash
+# emhttp waits for this script, so the daemon is told in the background.
+/usr/local/sbin/@NAME@ event "$1" </dev/null &>/dev/null &

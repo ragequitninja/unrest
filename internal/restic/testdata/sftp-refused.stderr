@@ -1,0 +1,2 @@
+subprocess ssh: ssh: connect to host 127.0.0.1 port 1: Connection refused
+{"message_type":"exit_error","code":1,"message":"Fatal: unable to open repository at sftp://bob@127.0.0.1:1//srv/b: unable to start the sftp session, error: error receiving version packet from server: server unexpectedly closed connection: unexpected EOF"}

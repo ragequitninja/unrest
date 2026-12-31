@@ -1,0 +1,5 @@
+#!/bin/bash
+# emhttp waits for this script without a limit, and the disks can't be unmounted
+# while the daemon reads them.
+timeout -k 2 30 /usr/local/sbin/@NAME@ event "$1" </dev/null &>/dev/null
+exit 0

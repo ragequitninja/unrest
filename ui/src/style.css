@@ -1,0 +1,164 @@
+/* What the page adds to the webGui's own styles, below one class so nothing of the webGui changes. */
+
+.bkp [hidden] { display: none !important; }
+.bkp.page { padding-bottom: 4rem; }
+.bkp .tab-content { display: block; }
+.bkp p { text-align: left; }
+.bkp dl + dl { margin-top: 0; }
+.bkp dl:not(.facts) dt label { cursor: inherit; }
+.bkp .inline_help { display: block; }
+.bkp .inline_help p { margin: 0; }
+
+/* Titles */
+.bkp div.title:nth-of-type(n) { margin-top: 3rem; }
+.bkp :not(form) > div.title:first-child, .bkp form:first-child > div.title:first-child, .bkp .ToggleViewMode + div.title { margin-top: 0; }
+.bkp .title h2 { display: contents; font: inherit; }
+.bkp .title select.auto { font-size: 1.2rem; }
+.bkp .lead { max-width: 110ch; line-height: 2rem; padding: 0 8px; }
+.bkp .aside { font-size: 1.2rem; letter-spacing: 0; color: var(--alt-text-color); }
+
+/* Tables */
+.bkp .TableContainer { margin-bottom: 1rem; }
+.bkp .TableContainer + dl, .bkp dl + .TableContainer, .bkp table + dl { margin-top: 2rem; }
+.bkp table.unraid { table-layout: fixed; }
+.bkp table.unraid td.end { text-align: right; padding-right: 12px; }
+.bkp table.unraid td.none { text-align: center; color: var(--alt-text-color); padding: 8px; }
+.bkp table.unraid tr.click { cursor: pointer; }
+.bkp table.unraid tr > td:hover { overflow: hidden; }
+.bkp table.unraid select { max-width: 24rem; padding-top: .2rem; padding-bottom: .2rem; }
+.bkp table.unraid .usage-disk { width: 90%; }
+.bkp table.unraid td.wrap { white-space: normal; overflow-wrap: anywhere; }
+.bkp i.kind { width: 1.8rem; margin-right: 4px; color: var(--alt-text-color); text-align: center; }
+.bkp i.fold { width: 1.4rem; font-size: 1.5rem; }
+.bkp .tile { display: inline-block; width: 18px; height: 18px; line-height: 18px; margin-right: 8px; border-radius: 3px; text-align: center; font-size: 1.1rem; font-weight: bold; color: #fff; vertical-align: middle; object-fit: contain; }
+.bkp .mono, .bkp input.mono { font-family: bitstream; font-size: 1.2rem; }
+.bkp .after-orb { padding-left: 2.2rem; color: var(--alt-text-color); }
+.bkp .ArrayOperation-Table td { line-height: 2rem; padding-top: 1rem; padding-bottom: 1rem; }
+.bkp .ArrayOperation-Table tr + tr td { border-top: 1px solid var(--table-border-color); }
+.bkp .figures { color: var(--alt-text-color); }
+.bkp .figures b { color: var(--text-color); }
+.bkp .progress .usage-disk { margin: .8rem 0; max-width: 80rem; }
+.bkp .usage-disk > span:last-child { display: block; top: 0; line-height: 1.8rem; text-align: right; font-size: 1.2rem; text-shadow: 0 0 3px var(--background-color), 0 0 2px var(--background-color); }
+
+.bkp .parts tbody tr:nth-child(n) { background-color: transparent; }
+.bkp .parts tbody tr.top { border-top: 1px solid var(--table-border-color); }
+.bkp .parts tbody tr.part:nth-child(even) { background-color: var(--table-background-color); }
+.bkp .parts tr.part > td:first-child { padding-left: 4.4rem; }
+.bkp .parts tr.opts > td { padding-bottom: 1.2rem; white-space: normal; }
+.bkp .parts tr.opts div { display: grid; grid-template-columns: 15rem minmax(0, 60rem); gap: .4rem 0; color: var(--alt-text-color); }
+.bkp .parts tr.opts input { padding: .2rem .5rem; }
+.bkp .parts tbody tr.in:nth-child(n), .bkp .parts tbody tr.first:nth-child(n) { background-color: transparent; }
+.bkp .parts tbody tr.each:nth-child(n) { background-color: var(--table-background-color); }
+.bkp .parts tr.in > td:first-child { padding-left: 7rem; }
+.bkp .parts tr.opts .note { white-space: nowrap; }
+
+/* Forms */
+.bkp dt.has-help { cursor: help; }
+.bkp .inline { display: flex; align-items: center; gap: 1.2rem; }
+.bkp .inline input[type=button] { margin: 0; }
+.bkp .inline > .path, .bkp .inline > input[type=text] { flex: 0 1 400px; }
+.bkp dd select.narrow, .bkp dd input.narrow { width: 9rem; }
+.bkp dd textarea { max-width: 60rem; }
+.bkp dd .input-instructions, .bkp dd > span { max-width: 90ch; line-height: 1.9rem; }
+.bkp .input-instructions { font-style: normal; }
+.bkp dd > input[type=button] { align-self: flex-start; margin: 0; }
+.bkp dl.facts { gap: .9rem 2rem; }
+.bkp dl.facts dd { overflow-wrap: anywhere; }
+.bkp .path { position: relative; display: block; max-width: 400px; width: 100%; }
+.bkp .fileTree { display: block; width: 100%; box-sizing: border-box; padding: .5rem; border: 1px solid var(--border-color); }
+.bkp ul.jqueryFileTree { display: block; margin: 0; padding: 0; line-height: 1.8rem; }
+.bkp ul.jqueryFileTree li { padding-left: 1.4rem; list-style: none; white-space: nowrap; }
+.bkp ul.jqueryFileTree a { display: inline-block; margin-left: .2rem; padding: 0 .2rem; color: inherit; text-decoration: none; }
+.bkp .fileTree > ul.jqueryFileTree > li { padding-left: 0; }
+.bkp ul.jqueryFileTree a:hover, .bkp ul.jqueryFileTree a:focus { background: var(--shade-bg-color); }
+.bkp .sweet-alert .asks { margin: 0 0 1rem; padding-left: 2rem; text-align: left; overflow-wrap: anywhere; }
+.bkp label.tick { cursor: pointer; }
+.bkp label.choice { display: flex; align-items: center; cursor: pointer; }
+.bkp input[type=checkbox], .bkp input[type=radio] { accent-color: var(--brand-orange); }
+.bkp button.switch { display: inline-flex; align-items: center; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 1.1rem; font-weight: normal; letter-spacing: 1px; cursor: pointer; }
+.bkp .switch-button-label { text-transform: uppercase; }
+.bkp .switch-button-label.on { color: var(--blue-700); }
+.bkp .switch-button-background { position: relative; width: 25px; height: 11px; margin: 1px 10px; border: 1px solid #aaa; border-radius: 4px; background: #ccc; }
+.bkp .switch-button-background.checked { background: #486dba; }
+.bkp .switch-button-button { position: absolute; left: -1px; top: -1px; width: 12px; height: 11px; border: 1px solid #aaa; border-radius: 4px; background: #fafafa; }
+.bkp .checked .switch-button-button { left: 12px; }
+.bkp pre.key { display: inline-block; width: auto; max-width: 100%; margin: 0; padding: .8rem 1rem; white-space: pre-wrap; word-break: break-all; }
+.bkp pre.big { font-size: 1.8rem; line-height: 2.6rem; letter-spacing: 1px; word-break: normal; }
+.bkp .test { line-height: 2.4rem; overflow-wrap: anywhere; }
+.bkp .test p { margin: 0; }
+.bkp .trust { margin: .4rem 0 .8rem 2.4rem; padding: 1rem; background: var(--shade-bg-color); }
+.bkp .trust input { margin-bottom: 0; }
+.bkp ol.steps { margin: 0; padding-left: 1.6rem; line-height: 2.2rem; }
+.bkp .buttons-spaced > span { align-self: center; }
+.bkp .chosen { margin: 1rem 8px; color: var(--alt-text-color); }
+.bkp .credit { display: inline-block; margin: 2rem 8px 0; color: var(--alt-text-color); font-size: 1.2rem; }
+.bkp .credit img { width: 2rem; height: 2rem; margin-right: .6rem; vertical-align: middle; }
+.bkp .credit b { color: var(--text-color); }
+.bkp .credit:hover { color: var(--text-color); text-decoration: none; }
+.bkp .banner { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.6rem; margin-bottom: 1.6rem; padding: 1rem 1.2rem; line-height: 2rem; border-left: 3px solid var(--brand-orange); background: var(--shade-bg-color); }
+.bkp .banner input { margin: 0; }
+.bkp .banner > span { flex: 1 1 30rem; }
+
+/* The webGui takes every outline away. */
+.bkp :is(input[type=button], button, a, input[type=checkbox], input[type=radio]):focus-visible { outline: 2px solid var(--blue-700); outline-offset: 2px; }
+.bkp dl :is(input[type=text], input[type=password], input[type=number], select, textarea):focus-visible { border-bottom-color: var(--brand-orange); }
+
+/* Dialogs, in the looks of SweetAlert and of jQuery UI */
+.bkp .sweet-overlay, .bkp .ui-widget-overlay { display: block; position: fixed; inset: 0; z-index: 10002; background: rgba(0, 0, 0, .5); opacity: 1; }
+.bkp .sweet-alert { display: block; }
+.bkp .ui-dialog { position: fixed; z-index: 10003; padding: 0; }
+.bkp .ui-dialog .ui-dialog-titlebar { display: flow-root; padding: 1rem 1.4rem; }
+.bkp .ui-dialog .ui-dialog-buttonpane { display: flow-root; }
+.bkp .ui-dialog .ui-close { position: absolute; right: 1.4rem; color: inherit; }
+.bkp .ui-dialog .ui-dialog-content { padding: 1.4rem; }
+.bkp .ui-dialog .ui-dialog-content a { color: var(--link-text-color); }
+.bkp .ui-dialog .fileTree a { color: inherit; }
+.bkp .ui-dialog .ui-dialog-content > * { width: 100%; flex-shrink: 0; }
+.bkp .ui-dialog div.title:nth-of-type(n) { margin: 2rem 0 1rem; }
+.bkp .ui-dialog dl + div.title:nth-of-type(n) { margin-top: 0; }
+.bkp .ui-dialog p { margin: .5rem 0 1.5rem; text-align: left; }
+.bkp .ui-dialog .progress + table { margin-top: 1rem; }
+.bkp .ui-dialog-buttonset button[disabled] { opacity: .4; cursor: default; }
+.bkp .tree-room { height: 22rem; }
+.bkp .sweet-alert .body { font-size: 1.4rem; line-height: 2rem; overflow-wrap: anywhere; }
+.bkp .sweet-alert .body p { font-size: 1.4rem; line-height: 2rem; margin-bottom: 1rem; text-align: center; }
+.bkp .sweet-alert .sa-icon { margin-bottom: 1.6rem; }
+.bkp .choices { display: grid; gap: 1.2rem; margin: 1.6rem 0 .6rem; text-align: left; }
+.bkp .choice input { flex: none; margin-right: 1.2rem; }
+
+/* The recovery sheet is paper in every theme. */
+.bkp .paper { padding: 2.4rem 3rem; box-sizing: border-box; color: #1d2430; background: #fbfbf8; line-height: 2rem; }
+.bkp .paper h3 { margin: 0; font-size: 2rem; }
+.bkp .paper h4 { margin: 2rem 0 .6rem; font-size: 1.4rem; }
+.bkp .paper .warnline { margin-top: 1rem; font-weight: bold; }
+.bkp .paper table { width: 100%; background: transparent; }
+.bkp .paper table td { height: auto; padding: .2rem 0; line-height: 2rem; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.bkp .paper table td:first-child { width: 12rem; color: #5b6472; }
+.bkp .paper .pkey { display: inline-block; margin-bottom: .6rem; padding: .8rem 1.2rem; border: 1px solid #1d2430; font: bold 1.8rem bitstream; }
+.bkp .paper pre { border-color: #c9ccd2; white-space: pre-wrap; word-break: break-all; }
+.bkp .paper ol { margin: 0; padding-left: 2rem; }
+
+@media (max-width: 768px) {
+  .bkp .parts tr.opts div { grid-template-columns: 1fr; }
+  .bkp .parts tr.opts .note { white-space: normal; }
+  .bkp .paper { padding: 1.6rem 1.2rem; }
+  .bkp .path, .bkp dd :is(select, input[type=text], input[type=password]):not(.narrow) { max-width: none; }
+  /* These read down on a phone. */
+  .bkp .ArrayOperation-Table, .bkp .ArrayOperation-Table :is(tbody, tr, td) { display: block; width: auto !important; }
+  .bkp .ArrayOperation-Table tr + tr { border-top: 1px solid var(--table-border-color); }
+  .bkp .ArrayOperation-Table tr + tr td { border-top: 0; }
+  .bkp .ArrayOperation-Table td { height: auto; padding: .6rem 8px; }
+  .bkp .ArrayOperation-Table td:empty { display: none; }
+  .bkp .ui-dialog table.unraid td { white-space: normal; }
+  .bkp .ui-dialog dl + div.title:nth-of-type(n) { margin-top: 1.4rem; }
+  .bkp dd > :is(span, label.tick):not(.path, .inline, .buttons-spaced, .grey-text) { display: block; }
+  .bkp dd > label.tick { margin-top: .6rem; }
+  /* The middle of a wide table is off the screen. */
+  .bkp table.unraid td.none { text-align: left; }
+}
+
+@media print {
+  body:has(.bkp .paper) > *:not(.bkp), .bkp .ui-widget-overlay, .bkp .ui-dialog-titlebar, .bkp .ui-dialog-buttonpane, .bkp .ui-dialog-content > :not(.paper) { display: none !important; }
+  .bkp .ui-dialog, .bkp .ui-dialog .ui-dialog-content { display: block; position: static; transform: none !important; max-width: none; max-height: none !important; padding: 0; border: 0 !important; background: none !important; overflow: visible; }
+  .bkp .paper { padding: 0; }
+}
