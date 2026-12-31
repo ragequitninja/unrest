@@ -1,3 +1,7 @@
+### 2026.12.31
+
+- First published release.
+
 ### 2026.12.30a
 
 - A backup job and a copy job can have extra options for restic of their own, under Advanced. A backup job's can be some of restic's backup options too, such as `--read-concurrency`.
