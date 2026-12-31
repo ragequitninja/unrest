@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -146,30 +147,33 @@ func TestServer(t *testing.T) {
 }
 
 // A reader that comes while emhttp writes its state never sees the array
-// stopped.
+// stopped. The bubble's clock stands still during the write, which a busy disk
+// can hold up for longer than the reader waits.
 func TestHalfWritten(t *testing.T) {
-	a := server(t)
-	name := a.path("/var/local/emhttp/var.ini")
-	for _, cut := range []int{0, 5, strings.Index(varINI, "fsState") + 12, len(varINI) - 4} {
-		if err := os.WriteFile(name, []byte(varINI[:cut]), 0o644); err != nil {
-			t.Fatal(err)
+	synctest.Test(t, func(t *testing.T) {
+		a := server(t)
+		name := a.path("/var/local/emhttp/var.ini")
+		for _, cut := range []int{0, 5, strings.Index(varINI, "fsState") + 12, len(varINI) - 4} {
+			if err := os.WriteFile(name, []byte(varINI[:cut]), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error)
+			go func() {
+				time.Sleep(50 * time.Millisecond)
+				done <- os.WriteFile(name, []byte(varINI), 0o644)
+			}()
+			if got := a.Status(); got.State != Started {
+				t.Errorf("cut at %d: %+v", cut, got)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
 		}
-		done := make(chan error)
-		go func() {
-			time.Sleep(50 * time.Millisecond)
-			done <- os.WriteFile(name, []byte(varINI), 0o644)
-		}()
-		if got := a.Status(); got.State != Started {
-			t.Errorf("cut at %d: %+v", cut, got)
+		put(t, a, "/var/local/emhttp/var.ini", varINI[:40])
+		if got := a.Status(); got.State != Stopped {
+			t.Errorf("never whole: %+v", got)
 		}
-		if err := <-done; err != nil {
-			t.Fatal(err)
-		}
-	}
-	put(t, a, "/var/local/emhttp/var.ini", varINI[:40])
-	if got := a.Status(); got.State != Stopped {
-		t.Errorf("never whole: %+v", got)
-	}
+	})
 }
 
 func TestINI(t *testing.T) {

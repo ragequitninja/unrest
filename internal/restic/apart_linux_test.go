@@ -255,13 +255,14 @@ func TestBehindKilled(t *testing.T) {
 func reading(t *testing.T) int {
 	t.Helper()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-		out, _ := exec.Command("sh", "-c", "grep -lz -- '^--time' /proc/[0-9]*/cmdline").Output()
+		// Other packages' tests run restic at the same time.
+		out, _ := exec.Command("pgrep", "-P", strconv.Itoa(os.Getpid()), "-f", "--", "--time").Output()
 		for line := range strings.Lines(string(out)) {
-			pid, err := strconv.Atoi(strings.Split(line, "/")[2])
+			pid, err := strconv.Atoi(strings.TrimSpace(line))
 			if err != nil {
 				continue
 			}
-			if exe, _ := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe"); strings.Contains(exe, "restic") && pid != os.Getpid() {
+			if exe, _ := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe"); strings.Contains(exe, "restic") {
 				time.Sleep(time.Second)
 				return pid
 			}

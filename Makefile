@@ -33,8 +33,8 @@ run:
 	go run ./cmd/dev $(ARGS)
 
 # RESTIC_BIN=/path/to/restic adds the tests against real restic. On Linux those
-# that restore need root, which TESTFLAGS="-exec 'sudo -E'" gives the test
-# binaries alone.
+# that restore need root, which TESTFLAGS="-exec 'sudo env RESTIC_BIN=$RESTIC_BIN'"
+# gives the test binaries alone.
 test:
 	go test $(TESTFLAGS) ./...
 
