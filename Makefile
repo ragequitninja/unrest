@@ -32,9 +32,11 @@ build-ui:
 run:
 	go run ./cmd/dev $(ARGS)
 
-# RESTIC_BIN=/path/to/restic adds the tests against real restic.
+# RESTIC_BIN=/path/to/restic adds the tests against real restic. On Linux those
+# that restore need root, which TESTFLAGS="-exec 'sudo -E'" gives the test
+# binaries alone.
 test:
-	go test ./...
+	go test $(TESTFLAGS) ./...
 
 vet:
 	go vet ./...

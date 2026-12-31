@@ -38,7 +38,8 @@ jobs:
           chmod 755 "$RUNNER_TEMP/restic"
           rm restic_*.bz2
           echo "RESTIC_BIN=$RUNNER_TEMP/restic" >> "$GITHUB_ENV"
-      - run: make check
+      # restic is run in namespaces of its own, which takes root.
+      - run: make check TESTFLAGS="-exec 'sudo -E'"
       - name: Make the sample repository
         run: |
           docker run --rm -v "$PWD/contract:/contract:ro" -v "$RUNNER_TEMP:/out" -e RESTIC_BIN=/out/restic debian:13 /contract/sample.sh /out/sample
