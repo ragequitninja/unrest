@@ -9,5 +9,8 @@
   <Category>Backup: Tools:Utilities</Category>
   <Icon>https://raw.githubusercontent.com/ragequitninja/unrest/main/plugin/images/icon.png</Icon>
   <ReadMe>https://raw.githubusercontent.com/ragequitninja/unrest/main/docs/README.md</ReadMe>
+  <Screenshot>https://raw.githubusercontent.com/ragequitninja/unrest/main/docs/images/overview.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/ragequitninja/unrest/main/docs/images/backups.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/ragequitninja/unrest/main/docs/images/destinations.png</Screenshot>
   <MinVer>7.2.0</MinVer>
 </Plugin>
