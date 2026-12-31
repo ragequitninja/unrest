@@ -18,7 +18,7 @@ const (
 	Running     = "running"
 )
 
-// Status is the contract's Status.
+// Status is the contract's.
 type Status struct {
 	Server        string       `json:"server"`
 	Host          string       `json:"host"`
@@ -46,7 +46,7 @@ type Status struct {
 	ResticVersion string       `json:"restic_version"`
 }
 
-// NextJob is the contract's NextJob.
+// NextJob is the contract's.
 type NextJob struct {
 	Kind string    `json:"kind"`
 	ID   string    `json:"id"`

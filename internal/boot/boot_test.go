@@ -77,14 +77,14 @@ func TestSource(t *testing.T) {
 func TestSourceGone(t *testing.T) {
 	b, h := device(t)
 	h.SetMounts("")
-	if _, err := b.Source(); refuse.Status(err) != 503 {
+	if _, err := b.Source(); refuse.Problem(err).Status != 503 {
 		t.Errorf("not mounted: %v", err)
 	}
 	h.SetMounts(stick)
 	if err := os.RemoveAll(h.Path("/boot/config")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Source(); refuse.Status(err) != 503 {
+	if _, err := b.Source(); refuse.Problem(err).Status != 503 {
 		t.Errorf("empty: %v", err)
 	}
 	if _, _, err := b.Size(); err == nil {
@@ -169,11 +169,11 @@ func TestPutRefused(t *testing.T) {
 		return b.Put(t.Context(), from, []string{p}, func(p string) { t.Errorf("wrote %s", p) })
 	}
 	h.SetMounts("")
-	if err := put("/boot/config/ident.cfg"); refuse.Status(err) != 503 {
+	if err := put("/boot/config/ident.cfg"); refuse.Problem(err).Status != 503 {
 		t.Errorf("into memory: %v", err)
 	}
 	h.SetMounts(strings.Replace(stick, "/dev/sda1 rw", "/dev/sda1 ro", 1))
-	if err := put("/boot/config/ident.cfg"); refuse.Status(err) != 409 {
+	if err := put("/boot/config/ident.cfg"); refuse.Problem(err).Status != 409 {
 		t.Errorf("read only: %v", err)
 	}
 	h.SetMounts(internal)
@@ -181,7 +181,7 @@ func TestPutRefused(t *testing.T) {
 	if err := os.Symlink(out, h.Path("/boot/config/linked")); err != nil {
 		t.Fatal(err)
 	}
-	if err := put("/boot/config/linked/x.cfg"); refuse.Status(err) != 409 {
+	if err := put("/boot/config/linked/x.cfg"); refuse.Problem(err).Status != 409 {
 		t.Errorf("through a link: %v", err)
 	}
 	if left, _ := os.ReadDir(out); len(left) != 0 {

@@ -109,7 +109,7 @@ type Places struct {
 	Devices []Place `json:"devices"`
 }
 
-// Place is the contract's Place.
+// Place is the contract's.
 type Place struct {
 	Name       string     `json:"name"`
 	Label      string     `json:"label"`

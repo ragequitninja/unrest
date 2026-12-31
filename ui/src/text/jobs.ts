@@ -143,11 +143,9 @@ export function nextOfCopy(c: Copy, s: Now, now = new Date()): string {
   return due(c.next_run, s, now)
 }
 
-export const localPath = (d: Pick<Destination, 'disk'>) => `${d.disk?.place}/${d.disk?.folder}`
-
 // whereText: "/mnt/disks/Elements/backups", "backup@nas.example.com:/srv/backups".
 export function whereText(d: Pick<Destination, 'disk' | 's3' | 'ssh'>): string {
-  if (d.disk) return localPath(d)
+  if (d.disk) return `${d.disk.place}/${d.disk.folder}`
   if (d.s3) return [d.s3.address, d.s3.bucket, d.s3.folder].filter(Boolean).join('/')
   return d.ssh ? `${d.ssh.user}@${d.ssh.host}:${d.ssh.folder}` : ''
 }

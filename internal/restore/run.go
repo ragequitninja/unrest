@@ -276,7 +276,7 @@ func (r *Restorer) appRun(ctx context.Context, in AppInput) (runner.Spec, work, 
 		return runner.Spec{}, nil, err
 	}
 	if len(asks) > 0 && !in.Accept {
-		e := problem.Errorf(http.StatusConflict, problem.NeedsConsent, "In that backup "+title+" asks for more than it has on this server now.")
+		e := problem.NewError(http.StatusConflict, problem.NeedsConsent, "In that backup "+title+" asks for more than it has on this server now.")
 		e.Problem.Asks = &asks
 		return runner.Spec{}, nil, e
 	}

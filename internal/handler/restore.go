@@ -13,7 +13,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/runner"
 )
 
-// Restore is what the restore operations call; package restore fills it in.
 type Restore interface {
 	Sources(ctx context.Context) ([]restore.Source, error)
 	Dates(ctx context.Context, destID, backupID, source, host string) ([]restore.Date, error)

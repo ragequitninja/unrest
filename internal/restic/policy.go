@@ -7,16 +7,12 @@ import (
 
 // Policy is what restic's forget would keep of one group's snapshots and why,
 // except that an empty keep keeps everything, where restic refuses to run.
-func Policy(snaps []Snapshot, keep Keep, now time.Time) (ForgetGroup, error) {
+// It leaves out --keep-tag and the hourly and daily within rules, which Keep
+// does not have.
+func Policy(snaps []Snapshot, k Keep, now time.Time) (ForgetGroup, error) {
 	if len(snaps) == 0 {
 		return ForgetGroup{}, nil
 	}
-	return applyKeep(snaps, keep, now)
-}
-
-// applyKeep is restic's policy, without --keep-tag and the hourly and daily
-// within rules, which Keep does not have.
-func applyKeep(snaps []Snapshot, k Keep, now time.Time) (ForgetGroup, error) {
 	// Reversed first, so of two made at the same moment the later counts
 	// as newer.
 	snaps = slices.Clone(snaps)

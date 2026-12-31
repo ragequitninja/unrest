@@ -180,7 +180,7 @@ func TestRestic(t *testing.T) {
 	if c, err := e.Check(ctx, a, 100); err != nil || c.Damaged() {
 		t.Errorf("check %+v %v", c, err)
 	}
-	if st, err := e.Stats(ctx, a, StatsOptions{Mode: RawData}); err != nil || st.TotalSize == 0 || st.SnapshotCount != 4 {
+	if st, err := e.Stats(ctx, a, StatsOptions{Mode: RawData}); err != nil || st.TotalSize == 0 {
 		t.Errorf("stats %+v %v", st, err)
 	}
 	if st, err := e.Stats(ctx, a, StatsOptions{Snapshots: []string{second.SnapshotID}}); err != nil || st.TotalSize != 3+9+3+3 {

@@ -198,8 +198,8 @@ func (v *VMs) state(uuid string) (string, error) {
 	return v.virsh(ctx, "domstate", uuid)
 }
 
-// define is a machine's definition: as it runs, or with inactive as it next
-// starts.
+// definition is a machine's definition: as it runs, or with inactive as it
+// next starts.
 func (v *VMs) definition(uuid string, inactive bool) ([]byte, domain, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), askLimit)
 	defer cancel()
@@ -399,8 +399,8 @@ func (v *VMs) parts(m machine) []apps.Part {
 
 func brings(kind string) bool { return kind != partUnsupported }
 
-// List is the machines a backup can hold, by name, and those it holds that
-// aren't here; it asks for their disks to be measured.
+// List is the machines a backup can hold, by name; it asks for their disks
+// to be measured.
 func (v *VMs) List() []apps.App {
 	held := v.Holders.AppBackups()
 	out := []apps.App{}

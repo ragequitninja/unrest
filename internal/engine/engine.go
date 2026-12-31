@@ -306,7 +306,7 @@ func (d *Daemon) place(ctx context.Context) (health.DataFolder, error) {
 		f.Suggested = path.Join(at, "system", product.Name)
 	}
 	f.Path = cmp.Or(f.Path, f.Suggested)
-	f.Pool, _, _ = strings.Cut(strings.TrimPrefix(f.Path, folders.Mnt+"/"), "/")
+	f.Pool = poolOf(f.Path)
 	switch {
 	case d.env.Array.Status().State != array.Started:
 		f.State = health.DataStopped
@@ -317,6 +317,12 @@ func (d *Daemon) place(ctx context.Context) (health.DataFolder, error) {
 		f.State = health.DataReady
 	}
 	return f, nil
+}
+
+// poolOf is the pool or disk that p, a path below /mnt, is on.
+func poolOf(p string) string {
+	pool, _, _ := strings.Cut(strings.TrimPrefix(p, folders.Mnt+"/"), "/")
+	return pool
 }
 
 // restic is the version of restic, "" when it can't be run.

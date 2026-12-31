@@ -371,14 +371,12 @@ func (f *Fake) Stats(_ context.Context, r Repo, o StatsOptions) (Stats, error) {
 	var roots []string
 	for _, s := range fr.Snaps {
 		if hasTag(s, o.Tags) {
-			st.SnapshotCount++
 			roots = append(roots, s.Paths...)
 		}
 	}
 	for p := range f.Files {
 		if slices.ContainsFunc(roots, func(root string) bool { return within(p, root) }) {
 			st.TotalSize += f.file(p).Size
-			st.FileCount++
 		}
 	}
 	return st, nil

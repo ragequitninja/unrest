@@ -6,7 +6,8 @@
 -- Single documents, as JSON: queue (the run going and those waiting, for the
 -- next start), upkeep (what the schedule counts from, and what tidy-ups,
 -- checks and repairs have still to do), restores (the restores of apps going
--- or cut short), apps_never (Docker's own data).
+-- or cut short), halves (the restores of files that didn't end well),
+-- apps_never (Docker's own data).
 CREATE TABLE documents (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL

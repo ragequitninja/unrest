@@ -168,7 +168,6 @@ func Open(conf *config.Store, out *feed.Feed) (*Store, error) {
 	return s, nil
 }
 
-// Get returns the settings.
 func (s *Store) Get() Settings {
 	s.mu.Lock()
 	defer s.mu.Unlock()

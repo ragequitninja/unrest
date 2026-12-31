@@ -60,7 +60,7 @@ export const runTook = (r: Run) =>
     : ''
 
 // movedBytes is what a run stored, sent or put back.
-export const movedBytes = (r: Run) => (r.kind === 'restore' ? r.restore?.size : r.kind === 'copy' ? r.sent : r.added)
+const movedBytes = (r: Run) => (r.kind === 'restore' ? r.restore?.size : r.kind === 'copy' ? r.sent : r.added)
 
 export const movedText = (r: Run) => {
   const n = movedBytes(r)
@@ -126,7 +126,7 @@ const isApp = (x: RestoreInfo) => x.item_kinds?.[0] === 'app'
 
 // restoredWhat: "documents/Taxes/2025", "3 folders", "3 items" for files and
 // folders together.
-export function restoredWhat(x?: RestoreInfo): string {
+function restoredWhat(x?: RestoreInfo): string {
   if (!x) return ''
   if (x.items.length === 1) return x.item_kinds?.[0] === 'settings' ? "this server's settings" : x.items[0]!
   const kinds = new Set(x.item_kinds)

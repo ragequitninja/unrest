@@ -53,11 +53,11 @@ func TestOutcomes(t *testing.T) {
 		if op, err := m.Cancel(t.Context(), op.Id); err != nil || op.State != api.CANCELLED {
 			t.Errorf("cancelled: %+v, %v", op, err)
 		}
-		if _, err := m.Cancel(t.Context(), op.Id); refuse.Status(err) != 409 {
+		if _, err := m.Cancel(t.Context(), op.Id); refuse.Problem(err).Status != 409 {
 			t.Errorf("cancelled twice: %v", err)
 		}
 		time.Sleep(2 * retainFor)
-		if _, err := m.Get(op.Id); refuse.Status(err) != 404 {
+		if _, err := m.Get(op.Id); refuse.Problem(err).Status != 404 {
 			t.Errorf("an old operation: %v", err)
 		}
 		op = start(wait)

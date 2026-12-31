@@ -45,7 +45,6 @@ func Open(ctx context.Context, path string) (*Repository, error) {
 	return &Repository{db: d, q: db.New(d)}, nil
 }
 
-// Close closes the database.
 func (r *Repository) Close() error { return r.db.Close() }
 
 // InTx runs fn in a transaction, committing if fn returns nil. Inside fn,
@@ -97,7 +96,6 @@ func (r *Repository) SetDocument(ctx context.Context, key string, v any) error {
 	return nil
 }
 
-// DeleteDocument unsets key.
 func (r *Repository) DeleteDocument(ctx context.Context, key string) error {
 	if err := r.q.DeleteDocument(ctx, key); err != nil {
 		return fmt.Errorf("repository: %s: %w", key, err)

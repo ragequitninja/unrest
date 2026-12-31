@@ -214,7 +214,7 @@ func (r *remaking) leads() map[string]string {
 		if p, _, _ = strings.Cut(p, ":"); strings.HasPrefix(p, "/") {
 			add(path.Clean(p))
 		} else if volumeName.MatchString(p) {
-			add("/var/lib/docker/volumes/" + p + "/_data")
+			add(path.Join(Volumes, p, "_data"))
 		}
 	}
 	return out

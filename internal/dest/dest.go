@@ -23,10 +23,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ragequitninja/unrest/internal/folders"
-
 	"github.com/ragequitninja/unrest/internal/config"
 	"github.com/ragequitninja/unrest/internal/feed"
+	"github.com/ragequitninja/unrest/internal/folders"
 	"github.com/ragequitninja/unrest/internal/refuse"
 	"github.com/ragequitninja/unrest/internal/repository"
 	"github.com/ragequitninja/unrest/internal/restic"
@@ -66,7 +65,7 @@ const (
 
 var busyStates = []State{ReceivingBackup, ReceivingCopy, CopyingFrom, RestoringFrom, Checking, Tidying, Repairing}
 
-// Destination is the contract's Destination.
+// Destination is the contract's.
 type Destination struct {
 	ID           string             `json:"id"`
 	Name         string             `json:"name"`
@@ -98,7 +97,7 @@ type Figures struct {
 	TidyDownload  *int64     `json:"tidy_download,omitempty"`
 }
 
-// Check is the contract's Check: the last check that ran to the end.
+// Check is the contract's: the last check that ran to the end.
 type Check struct {
 	At      time.Time `json:"at"`
 	Outcome string    `json:"outcome"`
@@ -170,7 +169,7 @@ type Options struct {
 	// Secrets is the folder of the keys, certificates and known hosts, which
 	// ssh and restic read.
 	Secrets string
-	// Temp is where a test keeps what restic must read from a file.
+	// Temp is where what restic must read from a file is kept while it runs.
 	Temp   string
 	Restic restic.Engine
 	Feed   *feed.Feed
@@ -287,7 +286,7 @@ func writeKey(path, key string) error {
 	return nil
 }
 
-// tempDir is where a test keeps what restic must read from a file.
+// tempDir makes a folder in Temp, for the caller to remove.
 func (s *Store) tempDir() (string, error) {
 	if err := os.MkdirAll(s.o.Temp, 0o700); err != nil {
 		return "", err

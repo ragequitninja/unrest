@@ -165,7 +165,6 @@ type BackupSummary struct {
 	DataStored uint64
 	TotalFiles uint64
 	TotalBytes uint64
-	Duration   time.Duration
 	// Unreadable holds the first files that could not be read, of
 	// UnreadableCount.
 	Unreadable      []FileError
@@ -231,16 +230,13 @@ type PruneOptions struct {
 }
 
 type PruneSummary struct {
-	TotalBytes  uint64
-	UnusedBytes uint64
+	TotalBytes uint64
 	// RepackBytes is what repacking reads back from the repository.
 	RepackBytes uint64
 	// FreedBytes is what is removed in all, by repacking and deleting.
 	FreedBytes      uint64
 	RemainingBytes  uint64
 	RemainingUnused uint64
-	RepackPacks     int
-	RemovePacks     int
 }
 
 type CheckResult struct {
@@ -339,11 +335,6 @@ type StatsOptions struct {
 
 type Stats struct {
 	TotalSize uint64
-	// UncompressedSize is only counted by RawData.
-	UncompressedSize uint64
-	// FileCount is only counted by RestoreSize, and includes folders.
-	FileCount     uint64
-	SnapshotCount int
 }
 
 type RestoreOptions struct {

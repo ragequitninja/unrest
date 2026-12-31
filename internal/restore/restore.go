@@ -91,7 +91,8 @@ type Boot interface {
 	Put(ctx context.Context, from string, paths []string, log func(path string)) error
 }
 
-// Options are what a Restorer works with; all but the last two are needed.
+// Options are what a Restorer works with; all but Host, Now and Zone are
+// needed.
 type Options struct {
 	Restic  restic.Engine
 	Dest    Destinations
@@ -298,7 +299,7 @@ func (r *Restorer) failed(d dest.Destination, err error) error {
 		return refuse.Conflict("Another server changed what " + d.Name + " holds while it was read. Try again.")
 	}
 	slog.Warn("reading a destination", "destination", d.ID, "err", err)
-	return problem.Errorf(http.StatusInternalServerError, problem.Internal, d.Name+" couldn't be read just now.")
+	return problem.NewError(http.StatusInternalServerError, problem.Internal, d.Name+" couldn't be read just now.")
 }
 
 type lsKey struct{ dest, snap, dir string }

@@ -15,11 +15,9 @@ import (
 	"github.com/ragequitninja/unrest/internal/vms"
 )
 
-const (
-	// dockerWait is how long a run with apps waits for Docker to start, and one
-	// with virtual machines for the VM manager.
-	dockerWait = 10 * time.Minute
-)
+// dockerWait is how long a run with apps waits for Docker to start, and one
+// with virtual machines for the VM manager.
+const dockerWait = 10 * time.Minute
 
 // followEvery is how often the runs waiting look whether they can go.
 var followEvery = 5 * time.Second

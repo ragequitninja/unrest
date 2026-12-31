@@ -48,7 +48,7 @@ func (c Copy) Carries(backups []Backup) []Backup {
 	return out
 }
 
-// CopyInput is the contract's CopyInput; what is nil is left as it is.
+// CopyInput is the contract's; what is nil is left as it is.
 type CopyInput struct {
 	Name      *string   `json:"name"`
 	FromID    *string   `json:"from_id"`

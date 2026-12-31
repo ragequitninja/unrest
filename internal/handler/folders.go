@@ -8,7 +8,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/operations"
 )
 
-// Folders is what the folder operations call; package folders fills it in.
 type Folders interface {
 	Places() folders.Places
 	List(path string, purpose folders.Purpose, backupID string) (folders.List, error)

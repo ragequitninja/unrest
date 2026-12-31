@@ -53,7 +53,7 @@ func TestSizes(t *testing.T) {
 
 func TestMeasureNow(t *testing.T) {
 	h := withSeams(newHost(t))
-	if _, err := h.f.Measure([]string{"/etc"}); refuse.Status(err) != 400 {
+	if _, err := h.f.Measure([]string{"/etc"}); refuse.Problem(err).Status != 400 {
 		t.Errorf("/etc: %v", err)
 	}
 	work, err := h.f.Measure([]string{"/mnt/user/Photos", "/mnt/user/media", "/mnt/user/Gone"})

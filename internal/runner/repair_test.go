@@ -105,7 +105,7 @@ func TestRepairFrom(t *testing.T) {
 	if len(after) != len(before) || whole != 2 {
 		t.Errorf("%d of %d whole", whole, len(after))
 	}
-	if _, err := w.r.Repair(b2, usb, false); refuse.Status(err) != 409 {
+	if _, err := w.r.Repair(b2, usb, false); refuse.Problem(err).Status != 409 {
 		t.Errorf("again: %v", err)
 	}
 }
@@ -167,14 +167,14 @@ func TestRepairRefused(t *testing.T) {
 		{"nowhere", "", 404},
 		{usb, "", 409},
 	} {
-		if _, err := w.r.Repair(c.to, c.from, false); refuse.Status(err) != c.status {
+		if _, err := w.r.Repair(c.to, c.from, false); refuse.Problem(err).Status != c.status {
 			t.Errorf("%s from %q: %v", c.to, c.from, err)
 		}
 	}
 	w.r.mu.Lock()
 	w.r.st.Damage[usb] = restic.CheckResult{Errors: 1}
 	w.r.mu.Unlock()
-	if _, err := w.r.Repair(usb, usb, false); refuse.Status(err) != 400 {
+	if _, err := w.r.Repair(usb, usb, false); refuse.Problem(err).Status != 400 {
 		t.Errorf("from itself: %v", err)
 	}
 }

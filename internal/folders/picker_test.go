@@ -83,12 +83,12 @@ func TestList(t *testing.T) {
 		{"mnt/user/Photos", 400}, {"/mnt/user/Photos/../Documents", 400}, {"/etc", 400}, {"/mnt/user0/Photos", 400},
 		{"/mnt/user/Nothing", 404}, {"/mnt/user/Photos/a.jpg", 404}, {"/mnt/disks/stick", 409}, {"/mnt/gone/x", 409},
 	} {
-		if _, err := h.f.List(c.path, ForBackup, ""); refuse.Status(err) != c.status {
+		if _, err := h.f.List(c.path, ForBackup, ""); refuse.Problem(err).Status != c.status {
 			t.Errorf("%s: %v, want %d", c.path, err, c.status)
 		}
 	}
 	h.stop()
-	if _, err := h.f.List("/mnt/user/Photos", ForBackup, ""); refuse.Status(err) != 409 {
+	if _, err := h.f.List("/mnt/user/Photos", ForBackup, ""); refuse.Problem(err).Status != 409 {
 		t.Errorf("the array stopped: %v", err)
 	}
 }
@@ -119,7 +119,7 @@ func TestMake(t *testing.T) {
 		"/mnt/user/Documents/tab\tx":   400,
 		"/mnt/disks/stick/new":         409,
 	} {
-		if _, err := h.f.Make(p); refuse.Status(err) != status {
+		if _, err := h.f.Make(p); refuse.Problem(err).Status != status {
 			t.Errorf("%s: %v, want %d", p, err, status)
 		}
 	}

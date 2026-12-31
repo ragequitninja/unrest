@@ -8,7 +8,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/apps"
 )
 
-// Apps is what the app operations call; package apps fills it in.
 type Apps interface {
 	List() apps.List
 	// Icon is an app's icon and its media type.

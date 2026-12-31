@@ -7,7 +7,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/health"
 )
 
-// Status is what the status operation calls; package health fills it in.
 type Status interface {
 	Status() health.Status
 }
@@ -16,8 +15,7 @@ func (h *Handler) GetStatus(context.Context, api.GetStatusRequestObject) (api.Ge
 	return into[api.GetStatus200JSONResponse](h.Status.Status(), nil)
 }
 
-// Array is told of the array's events, and keeps the history on it; package
-// engine fills it in.
+// Array is told of the array's events, and keeps the history on it.
 type Array interface {
 	// Event returns once the daemon has done what the event asks.
 	Event(ctx context.Context, name string) error

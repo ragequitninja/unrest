@@ -1,7 +1,6 @@
 // Package jobs keeps the backups and copies as the owner defined them, and
-// works out what follows from them:
-// when they run next, what restic keeps, what they come to. Running them
-// is the runner's.
+// works out what follows from them: when they run next, what restic keeps,
+// what they come to. Running them is the runner's.
 package jobs
 
 import (

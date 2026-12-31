@@ -25,8 +25,9 @@ import (
 )
 
 // realWorld is a throwaway server with a real Docker and Unraid's own Docker
-// manager, for which UNREST_TEST_DOCKER has to be set. It writes to
-// /boot, /mnt and /var of the machine it runs on.
+// manager, for which UNREST_TEST_DOCKER has to be set. It deletes everything
+// in /mnt/user and the user templates of the machine it runs on, and writes
+// to /boot and /var.
 func realWorld(t *testing.T) *Apps {
 	if os.Getenv("UNREST_TEST_DOCKER") == "" {
 		t.Skip("UNREST_TEST_DOCKER isn't set")

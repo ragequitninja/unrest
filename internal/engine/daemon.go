@@ -346,7 +346,7 @@ func (d *Daemon) MoveData(ctx context.Context, to string) (health.DataFolder, er
 		}
 	}
 	data := health.DataFolder{Path: to, State: health.DataReady, Suggested: cur.data.Suggested}
-	data.Pool, _, _ = strings.Cut(strings.TrimPrefix(to, "/mnt/"), "/")
+	data.Pool = poolOf(to)
 	var failed error
 	d.change(letGo, runner.Shutdown, func() (*engine, error) {
 		e, err := d.moved(ctx, cur, from, there, data)

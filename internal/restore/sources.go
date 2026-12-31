@@ -29,7 +29,7 @@ type Source struct {
 	Holders    []Holder `json:"holders"`
 }
 
-// Holder is the contract's Holder.
+// Holder is the contract's.
 type Holder struct {
 	BackupID        string         `json:"backup_id"`
 	BackupName      string         `json:"backup_name"`

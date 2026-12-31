@@ -7,8 +7,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/settings"
 )
 
-// Settings is what the settings operations call; package settings fills it
-// in.
 type Settings interface {
 	Get() settings.Settings
 	Put(v settings.Settings) error

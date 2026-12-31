@@ -42,7 +42,7 @@ export function checkText(c: Check | undefined, now = new Date()): string {
 }
 
 // arrayWord is the array's state as the headline, or '' while it is started.
-export function arrayWord(s: Status): string {
+function arrayWord(s: Status): string {
   const words = {
     started: '',
     starting: 'The array is starting',

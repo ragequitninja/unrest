@@ -190,13 +190,13 @@ func TestSource(t *testing.T) {
 		!strings.Contains(strings.Join(strings.Fields(got), ""), `"path":"`+strings.ReplaceAll(disk2, " ", "")+`","included":false`) {
 		t.Errorf("vm.json is\n%s", got)
 	}
-	if _, err := w.Source("vm:Gone", nil); refuse.Status(err) != 404 {
+	if _, err := w.Source("vm:Gone", nil); refuse.Problem(err).Status != 404 {
 		t.Errorf("a machine that isn't here: %v", err)
 	}
 	if err := os.Remove(w.host.Path(pid)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Source(winID, nil); refuse.Status(err) != 409 {
+	if _, err := w.Source(winID, nil); refuse.Problem(err).Status != 409 {
 		t.Errorf("without libvirt: %v", err)
 	}
 }
@@ -479,7 +479,7 @@ func TestAsks(t *testing.T) {
 		t.Errorf("the one that is here asks %q, %v", got, err)
 	}
 	w.virt.Change("Windows 11", func(m *FakeMachine) { m.UUID = "other" })
-	if _, err := w.Asks(winID, backupOf(windows, true)); refuse.Status(err) != 409 {
+	if _, err := w.Asks(winID, backupOf(windows, true)); refuse.Problem(err).Status != 409 {
 		t.Errorf("another of that name: %v", err)
 	}
 	w.virt.Change("Windows 11", func(m *FakeMachine) { m.Name = "Old" })

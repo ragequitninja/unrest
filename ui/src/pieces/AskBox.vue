@@ -13,14 +13,12 @@ const {
   icon = 'warning',
   confirm = '',
   busyLabel = '',
-  disabled = false,
   action = () => {},
 } = defineProps<{
   title: string
   icon?: Icon
   confirm?: string
   busyLabel?: string
-  disabled?: boolean
   action?: () => unknown
 }>()
 
@@ -60,7 +58,7 @@ useFocusTrap(box, cancel)
     </div>
     <div class="sa-button-container">
       <button v-if="confirm" type="button" class="cancel" :disabled="busy" @click="cancel">Cancel</button>
-      <button type="button" class="confirm" :disabled="busy || disabled" @click="confirm ? go() : close()">
+      <button type="button" class="confirm" :disabled="busy" @click="confirm ? go() : close()">
         {{ (busy && busyLabel) || confirm || 'OK' }}
       </button>
     </div>

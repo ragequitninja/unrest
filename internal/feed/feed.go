@@ -15,7 +15,7 @@ type Sink interface {
 	Send(ctx context.Context, event []byte) error
 }
 
-// Event is the contract's Event.
+// Event is the contract's.
 type Event struct {
 	Type    string `json:"type"`
 	Subject string `json:"subject,omitempty"`

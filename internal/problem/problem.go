@@ -16,7 +16,6 @@ const ContentType = "application/problem+json"
 // TypePrefix starts every problem type URI.
 const TypePrefix = "problem:"
 
-// Slugs.
 const (
 	InvalidRequest   = "invalid-request"
 	TokenNeeded      = "token-needed"
@@ -51,8 +50,8 @@ type Error struct {
 	Problem api.Problem
 }
 
-// Errorf returns an *Error built with New.
-func Errorf(status int, slug, detail string) *Error {
+// NewError is New as a Go error.
+func NewError(status int, slug, detail string) *Error {
 	return &Error{Problem: New(status, slug, detail)}
 }
 
@@ -76,7 +75,8 @@ func From(err error) (api.Problem, bool) {
 func Write(w http.ResponseWriter, p api.Problem) {
 	body, err := json.Marshal(p)
 	if err != nil {
-		// A Problem holds only strings and an int; Marshal cannot fail.
+		// A Problem holds only strings, an int and a list of strings; Marshal
+		// cannot fail.
 		panic(err)
 	}
 	w.Header().Set("Content-Type", ContentType)

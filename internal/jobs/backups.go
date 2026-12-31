@@ -89,7 +89,7 @@ func (b Backup) clone() Backup {
 	return b
 }
 
-// BackupInput is the contract's BackupInput; what is nil is left as it is.
+// BackupInput is the contract's; what is nil is left as it is.
 type BackupInput struct {
 	Name          *string   `json:"name"`
 	Settings      *bool     `json:"settings"`
@@ -361,11 +361,8 @@ func extraOptions(s string, split func(string) ([]string, error), job string) (s
 	if len(s) > maxOptions {
 		return "", refuse.Invalid("The extra options are too long: 1,000 characters at most.")
 	}
-	if _, err := split(s); err != nil {
-		var oe *restic.OptionError
-		if !errors.As(err, &oe) {
-			return "", refuse.Invalid(err.Error())
-		}
+	var oe *restic.OptionError
+	if _, err := split(s); errors.As(err, &oe) {
 		if oe.Taken {
 			return "", refuse.Invalid(oe.Option + " is set by this server itself, so it can't be an extra option.")
 		}

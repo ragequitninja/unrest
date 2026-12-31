@@ -70,7 +70,7 @@ func (m *Manager) Start(kind string, task Task) (api.Operation, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
-		return api.Operation{}, problem.Errorf(http.StatusServiceUnavailable, problem.Unavailable, "Backups is stopping. Try again in a moment.")
+		return api.Operation{}, problem.NewError(http.StatusServiceUnavailable, problem.Unavailable, "Backups is stopping. Try again in a moment.")
 	}
 	m.prune()
 	ctx, cancel := context.WithCancelCause(context.Background())
@@ -154,7 +154,7 @@ func (m *Manager) Get(id string) (api.Operation, error) {
 	m.prune()
 	r, ok := m.runs[id]
 	if !ok {
-		return api.Operation{}, problem.Errorf(http.StatusNotFound, problem.NotFound, "There is no operation "+id+".")
+		return api.Operation{}, problem.NewError(http.StatusNotFound, problem.NotFound, "There is no operation "+id+".")
 	}
 	return r.op, nil
 }
@@ -166,7 +166,7 @@ func (m *Manager) Cancel(ctx context.Context, id string) (api.Operation, error) 
 		return op, err
 	}
 	if op.Finished != nil {
-		return op, problem.Errorf(http.StatusConflict, "operation-finished", "It has already finished.")
+		return op, problem.NewError(http.StatusConflict, "operation-finished", "It has already finished.")
 	}
 	m.mu.Lock()
 	r := m.runs[id]

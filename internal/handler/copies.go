@@ -7,7 +7,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/jobs"
 )
 
-// Copies is what the copy operations call; package jobs fills it in.
 type Copies interface {
 	ShowCopies() []jobs.CopyView
 	ShowCopy(id string) (jobs.CopyView, error)

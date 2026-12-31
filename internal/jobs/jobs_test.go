@@ -235,7 +235,7 @@ func TestBackupRefused(t *testing.T) {
 			t.Errorf("%q, want %q", detail(err), tc.want)
 		}
 	}
-	if _, err := s.UpdateBackup("nope", BackupInput{}, false); refuse.Status(err) != http.StatusNotFound {
+	if _, err := s.UpdateBackup("nope", BackupInput{}, false); refuse.Problem(err).Status != http.StatusNotFound {
 		t.Errorf("unknown: %v", err)
 	}
 	if n := len(s.Backups()); n != 1 {
@@ -268,7 +268,7 @@ func TestChangeDestination(t *testing.T) {
 	must(s.UpdateBackup(other.ID, BackupInput{DestinationID: str("b2")}, false))
 	r.stored["server@usb"] = true
 	_, err := s.UpdateBackup(b.ID, BackupInput{DestinationID: str("b2")}, false)
-	if refuse.Status(err) != http.StatusConflict ||
+	if refuse.Problem(err).Status != http.StatusConflict ||
 		detail(err) != "Server's backups so far stay on USB, and it starts again on B2. Confirm the change first." {
 		t.Errorf("unasked: %v", err)
 	}
@@ -377,7 +377,7 @@ func TestRemoveBackup(t *testing.T) {
 	if _, ok := s.Backup("broken"); ok || !slices.Equal(r.discarded, []string{"server"}) || len(must(s.ShowCopy(c.ID)).BackupIDs) != 0 {
 		t.Errorf("discarded %q", r.discarded)
 	}
-	if err := s.RemoveBackup("server", false); refuse.Status(err) != http.StatusNotFound {
+	if err := s.RemoveBackup("server", false); refuse.Problem(err).Status != http.StatusNotFound {
 		t.Errorf("twice: %v", err)
 	}
 }

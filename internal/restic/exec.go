@@ -529,7 +529,7 @@ func (e *Exec) Stats(ctx context.Context, r Repo, o StatsOptions) (Stats, error)
 	if _, err := e.ask(ctx, job{words: "stats", repo: &r, args: args}, &v); err != nil {
 		return Stats{}, err
 	}
-	return Stats{TotalSize: v.TotalSize, UncompressedSize: v.TotalUncompressedSize, FileCount: v.TotalFileCount, SnapshotCount: v.SnapshotsCount}, nil
+	return Stats(v), nil
 }
 
 func (e *Exec) Restore(ctx context.Context, r Repo, snapshot string, includes []string, target string, o RestoreOptions, progress func(Progress)) (RestoreSummary, error) {

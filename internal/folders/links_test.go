@@ -178,7 +178,7 @@ func TestNoWriting(t *testing.T) {
 			t.Errorf("%s: %v, want %q", p, err, want)
 		}
 	}
-	if _, err := h.f.Make("/mnt/user/Documents/moved/new"); refuse.Status(err) != 409 {
+	if _, err := h.f.Make("/mnt/user/Documents/moved/new"); refuse.Problem(err).Status != 409 {
 		t.Errorf("made below a link: %v", err)
 	}
 	if _, err := os.Lstat(h.fake.Path("/mnt/tank/moved/new")); err == nil {

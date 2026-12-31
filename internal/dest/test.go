@@ -78,9 +78,7 @@ func (s *Store) Test(in TestInput) (operations.Task, error) {
 			return nil, refuse.Invalid("Where a destination is can't be changed. Add a new one instead.")
 		}
 		p.r.ID, p.r.KeySaved = kept.ID, kept.KeySaved
-		if err := s.fillIn(p, &kept); err != nil {
-			return nil, err
-		}
+		fillIn(p, &kept)
 	}
 	if p.r.Kind == S3 && p.secret == "" {
 		return nil, refuse.Invalid("Fill in the secret key.")
@@ -90,7 +88,7 @@ func (s *Store) Test(in TestInput) (operations.Task, error) {
 
 // fillIn takes the saved secret and fingerprint of saved where p leaves
 // them out.
-func (s *Store) fillIn(p *probe, saved *record) error {
+func fillIn(p *probe, saved *record) {
 	switch p.r.Kind {
 	case S3:
 		if p.secret == "" {
@@ -104,7 +102,6 @@ func (s *Store) fillIn(p *probe, saved *record) error {
 			p.r.SSH.Fingerprint = saved.SSH.Fingerprint
 		}
 	}
-	return nil
 }
 
 // TestSaved checks a destination as it is kept.

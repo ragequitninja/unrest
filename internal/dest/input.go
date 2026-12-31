@@ -103,15 +103,12 @@ func (in *Input) clean() error {
 	if len(in.ExtraOptions) > 1000 {
 		return refuse.Invalid("The extra options are too long: 1,000 characters at most.")
 	}
-	if _, err := restic.SplitOptions(in.ExtraOptions); err != nil {
-		var oe *restic.OptionError
-		if errors.As(err, &oe) && oe.Taken {
+	var oe *restic.OptionError
+	if _, err := restic.SplitOptions(in.ExtraOptions); errors.As(err, &oe) {
+		if oe.Taken {
 			return refuse.Invalid(oe.Option + " is set by this server itself, so it can't be an extra option.")
 		}
-		if errors.As(err, &oe) {
-			return refuse.Invalid(oe.Option + " isn't one of the options restic takes for every command.")
-		}
-		return refuse.Invalid(err.Error())
+		return refuse.Invalid(oe.Option + " isn't one of the options restic takes for every command.")
 	}
 	kinds := map[Kind]bool{Disk: in.Disk != nil, S3: in.S3 != nil, SSH: in.SSH != nil}
 	if _, ok := kinds[in.Kind]; !ok {

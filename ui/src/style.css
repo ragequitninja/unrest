@@ -9,7 +9,6 @@
 .bkp .inline_help { display: block; }
 .bkp .inline_help p { margin: 0; }
 
-/* Titles */
 .bkp div.title:nth-of-type(n) { margin-top: 3rem; }
 .bkp :not(form) > div.title:first-child, .bkp form:first-child > div.title:first-child, .bkp .ToggleViewMode + div.title { margin-top: 0; }
 .bkp .title h2 { display: contents; font: inherit; }
@@ -17,7 +16,6 @@
 .bkp .lead { max-width: 110ch; line-height: 2rem; padding: 0 8px; }
 .bkp .aside { font-size: 1.2rem; letter-spacing: 0; color: var(--alt-text-color); }
 
-/* Tables */
 .bkp .TableContainer { margin-bottom: 1rem; }
 .bkp .TableContainer + dl, .bkp dl + .TableContainer, .bkp table + dl { margin-top: 2rem; }
 .bkp table.unraid { table-layout: fixed; }
@@ -52,7 +50,6 @@
 .bkp .parts tr.in > td:first-child { padding-left: 7rem; }
 .bkp .parts tr.opts .note { white-space: nowrap; }
 
-/* Forms */
 .bkp dt.has-help { cursor: help; }
 .bkp .inline { display: flex; align-items: center; gap: 1.2rem; }
 .bkp .inline input[type=button] { margin: 0; }

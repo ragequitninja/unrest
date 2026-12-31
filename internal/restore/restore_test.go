@@ -32,7 +32,7 @@ func status(err error) int {
 	if err == nil {
 		return 0
 	}
-	return refuse.Status(err)
+	return refuse.Problem(err).Status
 }
 
 func TestSources(t *testing.T) {

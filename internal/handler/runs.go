@@ -8,7 +8,7 @@ import (
 )
 
 // Runs is what the run operations call, and those of the other areas that
-// queue a run; package runner fills it in.
+// queue a run.
 type Runs interface {
 	ListRuns() []runner.Run
 	StopRun(id string) error
@@ -52,8 +52,6 @@ func (h *Handler) RepairDestination(_ context.Context, req api.RepairDestination
 	return into[api.RepairDestination200JSONResponse](run, err)
 }
 
-// Activity is what the activity operations call; package runner fills it
-// in.
 type Activity interface {
 	Activity(q runner.Query) (runner.Page, error)
 	Details(id string) (runner.Details, error)

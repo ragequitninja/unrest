@@ -48,7 +48,7 @@ const (
 	StepBackup   = "backup"
 )
 
-// Run is the contract's Run. Counters a kind doesn't have stay 0 and are
+// Run is the contract's. Counters a kind doesn't have stay 0 and are
 // left out.
 type Run struct {
 	ID              string       `json:"id"`
@@ -134,7 +134,7 @@ type Progress struct {
 	Reading      string `json:"reading,omitempty"`
 }
 
-// RestoreInfo is the contract's RestoreInfo.
+// RestoreInfo is the contract's.
 type RestoreInfo struct {
 	Items        []string  `json:"items"`
 	ItemKinds    []string  `json:"item_kinds,omitempty"`
@@ -147,14 +147,14 @@ type RestoreInfo struct {
 	Aside        []string  `json:"aside,omitempty"`
 }
 
-// UnreadableFile is the contract's UnreadableFile.
+// UnreadableFile is the contract's.
 type UnreadableFile struct {
 	Path   string `json:"path"`
 	Label  string `json:"label"`
 	Reason string `json:"reason"`
 }
 
-// DamagedFile is the contract's DamagedFile.
+// DamagedFile is the contract's.
 type DamagedFile struct {
 	Label      string     `json:"label"`
 	BackupName string     `json:"backup_name"`
@@ -163,7 +163,7 @@ type DamagedFile struct {
 	Last       *time.Time `json:"last,omitempty"`
 }
 
-// LogLine is the contract's LogLine.
+// LogLine is the contract's.
 type LogLine struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`

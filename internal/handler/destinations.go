@@ -8,8 +8,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/operations"
 )
 
-// Destinations is what the destination operations call; package dest fills
-// it in.
 type Destinations interface {
 	List() []dest.Destination
 	Get(id string) (dest.Destination, error)

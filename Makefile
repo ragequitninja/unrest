@@ -9,7 +9,7 @@ CHECKS  := generated vet lint test ui names
 
 .PHONY: generate generate-go generate-ui build build-ui run check $(CHECKS)
 
-## generate: regenerate the server, the queries and the page's types (output is checked in)
+# The server, the queries and the page's types. The output is checked in.
 generate: generate-go generate-ui
 
 generate-go:
@@ -19,7 +19,7 @@ generate-go:
 generate-ui:
 	npm --prefix ui run generate
 
-## build: the release's daemon in bin/, and the page in ui/dist
+# The release's daemon in bin/ and the page in ui/dist.
 # Without -buildvcs=false a git checkout and a plain copy give different bytes.
 build: build-ui
 	$(LINUX) go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$(VERSION)" -o bin/$(NAME) ./cmd/$(NAME)
@@ -27,11 +27,12 @@ build: build-ui
 build-ui:
 	npm --prefix ui run build
 
-## run: the page and the daemon on a fake server, at http://127.0.0.1:8090 (ARGS=-empty for a new one)
+# The page and the daemon on a fake server at http://127.0.0.1:8090.
+# ARGS=-empty gives a new install.
 run:
 	go run ./cmd/dev $(ARGS)
 
-## test: the Go tests; RESTIC_BIN=/path/to/restic runs those against restic too
+# RESTIC_BIN=/path/to/restic adds the tests against real restic.
 test:
 	go test ./...
 
@@ -60,5 +61,5 @@ generated:
 names:
 	@! grep -rIil 'g[a]ble' . --exclude=PLAN.md --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.dev --exclude-dir=bin --exclude-dir=dist
 
-## check: everything a change has to pass
+# Everything a change has to pass.
 check: $(CHECKS)

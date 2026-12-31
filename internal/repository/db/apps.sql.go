@@ -9,15 +9,6 @@ import (
 	"context"
 )
 
-const deleteKeptApp = `-- name: DeleteKeptApp :exec
-DELETE FROM kept_apps WHERE id = ?
-`
-
-func (q *Queries) DeleteKeptApp(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteKeptApp, id)
-	return err
-}
-
 const listKeptApps = `-- name: ListKeptApps :many
 SELECT id, app, seen FROM kept_apps ORDER BY id
 `

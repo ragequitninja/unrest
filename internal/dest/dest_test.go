@@ -172,7 +172,7 @@ func TestHardGate(t *testing.T) {
 		d.Disk.Label != "WD Elements 22 TB" || !d.Disk.USB || d.Capacity == nil {
 		t.Fatalf("%+v %q", d, out.RecoveryKey)
 	}
-	if _, err := w.s.Repo(d.ID); refuse.Status(err) != http.StatusConflict {
+	if _, err := w.s.Repo(d.ID); refuse.Problem(err).Status != http.StatusConflict {
 		t.Errorf("an unconfirmed destination's repo: %v", err)
 	}
 	if k, _ := w.s.RecoveryKey(d.ID); k != out.RecoveryKey {
@@ -547,7 +547,7 @@ func TestConfirmKeyFails(t *testing.T) {
 	w.rs.Fail = nil
 	place := w.places[usb]
 	delete(w.places, usb)
-	if _, err := w.s.ConfirmKey(ctx, id, ""); refuse.Status(err) != http.StatusConflict {
+	if _, err := w.s.ConfirmKey(ctx, id, ""); refuse.Problem(err).Status != http.StatusConflict {
 		t.Errorf("confirmed with the disk unplugged: %v", err)
 	}
 	w.places[usb] = place

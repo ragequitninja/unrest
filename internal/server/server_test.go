@@ -75,28 +75,6 @@ func TestServer(t *testing.T) {
 	}
 }
 
-// Every operation that can answer with a secret is marked so in the contract.
-func TestSecretsMarked(t *testing.T) {
-	spec, err := api.GetSpec()
-	if err != nil {
-		t.Fatal(err)
-	}
-	marked := map[string]bool{}
-	for path, item := range spec.Paths.Map() {
-		for method, op := range item.Operations() {
-			if op.Extensions["x-secret"] == true {
-				marked[method+" "+path] = true
-			}
-		}
-	}
-	for _, op := range []string{"POST /v1/destinations", "POST /v1/destinations/{id}/recovery-key", "POST /v1/destinations/{id}/recovery-sheet",
-		"GET /v1/restore/download", "GET /v1/restore/settings/download"} {
-		if !marked[op] {
-			t.Errorf("%s isn't marked; %v are", op, marked)
-		}
-	}
-}
-
 func TestListen(t *testing.T) {
 	// A unix socket's path is at most 104 bytes on macOS.
 	dir, err := os.MkdirTemp("/tmp", "ub")

@@ -14,7 +14,7 @@ import (
 	"github.com/ragequitninja/unrest/internal/vms"
 )
 
-// Attention is the contract's Attention.
+// Attention is the contract's.
 type Attention struct {
 	ID         string    `json:"id"`
 	Kind       string    `json:"kind"`
@@ -29,7 +29,7 @@ type Attention struct {
 	RepairFrom string    `json:"repair_from,omitempty"`
 }
 
-// Subject is the contract's Subject.
+// Subject is the contract's.
 type Subject struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`

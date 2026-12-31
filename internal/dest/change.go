@@ -31,7 +31,7 @@ type Created struct {
 	Held        []HeldBackup `json:"held,omitempty"`
 }
 
-// HeldBackup is the contract's HeldBackup.
+// HeldBackup is the contract's.
 type HeldBackup struct {
 	BackupID   string       `json:"backup_id"`
 	Name       string       `json:"name"`
@@ -43,7 +43,7 @@ type HeldBackup struct {
 	Last       time.Time    `json:"last"`
 }
 
-// HeldSource is the contract's HeldSource.
+// HeldSource is the contract's.
 type HeldSource struct {
 	Kind string `json:"kind"`
 	Name string `json:"name"`

@@ -131,15 +131,14 @@ type jsonLine struct {
 	BytesDone        uint64   `json:"bytes_done"`
 	CurrentFiles     []string `json:"current_files"`
 
-	FilesNew            uint64  `json:"files_new"`
-	FilesChanged        uint64  `json:"files_changed"`
-	FilesUnmodified     uint64  `json:"files_unmodified"`
-	DataAdded           uint64  `json:"data_added"`
-	DataAddedPacked     uint64  `json:"data_added_packed"`
-	TotalFilesProcessed uint64  `json:"total_files_processed"`
-	TotalBytesProcessed uint64  `json:"total_bytes_processed"`
-	TotalDuration       float64 `json:"total_duration"`
-	SnapshotID          string  `json:"snapshot_id"`
+	FilesNew            uint64 `json:"files_new"`
+	FilesChanged        uint64 `json:"files_changed"`
+	FilesUnmodified     uint64 `json:"files_unmodified"`
+	DataAdded           uint64 `json:"data_added"`
+	DataAddedPacked     uint64 `json:"data_added_packed"`
+	TotalFilesProcessed uint64 `json:"total_files_processed"`
+	TotalBytesProcessed uint64 `json:"total_bytes_processed"`
+	SnapshotID          string `json:"snapshot_id"`
 
 	FilesRestored uint64 `json:"files_restored"`
 	FilesSkipped  uint64 `json:"files_skipped"`
@@ -178,7 +177,6 @@ func backupLine(b []byte, sum *BackupSummary, progress func(Progress)) bool {
 			FilesNew:   l.FilesNew, FilesChanged: l.FilesChanged, FilesUnmodified: l.FilesUnmodified,
 			DataAdded: l.DataAdded, DataStored: l.DataAddedPacked,
 			TotalFiles: l.TotalFilesProcessed, TotalBytes: l.TotalBytesProcessed,
-			Duration: time.Duration(l.TotalDuration * float64(time.Second)),
 		}
 		return true
 	}
@@ -230,30 +228,21 @@ func (s jsonSnapshot) snapshot() Snapshot {
 type jsonPrune struct {
 	MessageType string `json:"message_type"`
 	Bytes       struct {
-		Unused          uint64 `json:"unused"`
-		Unreferenced    uint64 `json:"unreferenced"`
 		Total           uint64 `json:"total"`
 		Repack          uint64 `json:"repack"`
 		RemoveTotal     uint64 `json:"remove_total"`
 		Remaining       uint64 `json:"remaining"`
 		RemainingUnused uint64 `json:"remaining_unused"`
 	} `json:"bytes"`
-	Packfiles struct {
-		Repack int `json:"repack"`
-		Remove int `json:"remove_total"`
-	} `json:"packfiles"`
 }
 
 func (p jsonPrune) summary() PruneSummary {
 	return PruneSummary{
 		TotalBytes:      p.Bytes.Total,
-		UnusedBytes:     p.Bytes.Unused + p.Bytes.Unreferenced,
 		RepackBytes:     p.Bytes.Repack,
 		FreedBytes:      p.Bytes.RemoveTotal,
 		RemainingBytes:  p.Bytes.Remaining,
 		RemainingUnused: p.Bytes.RemainingUnused,
-		RepackPacks:     p.Packfiles.Repack,
-		RemovePacks:     p.Packfiles.Remove,
 	}
 }
 
@@ -395,8 +384,5 @@ type jsonPackFind struct {
 }
 
 type jsonStats struct {
-	TotalSize             uint64 `json:"total_size"`
-	TotalUncompressedSize uint64 `json:"total_uncompressed_size"`
-	TotalFileCount        uint64 `json:"total_file_count"`
-	SnapshotsCount        int    `json:"snapshots_count"`
+	TotalSize uint64 `json:"total_size"`
 }

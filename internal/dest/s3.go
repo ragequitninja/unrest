@@ -22,8 +22,9 @@ import (
 	"github.com/ragequitninja/unrest/internal/restic"
 )
 
-// s3Client makes path-style requests signed with AWS's version 4, for the
-// test's own file: restic can't write one and take it away again.
+// s3Client makes path-style requests signed with AWS's version 4, for what
+// restic can't do: write a test's file and take it away again, and delete
+// what is stored.
 type s3Client struct {
 	http           *http.Client
 	scheme         string

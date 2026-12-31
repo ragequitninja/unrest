@@ -12,9 +12,9 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// sftpClient speaks just enough SFTP, version 3, for a test: folders, a
-// small file written and read back, a folder's entries and the room left.
-// One request at a time.
+// sftpClient speaks just enough SFTP, version 3, for what restic can't do:
+// folders, a small file written and read back, a folder's entries, removing
+// a file and the room left. One request at a time.
 type sftpClient struct {
 	session *ssh.Session
 	w       io.WriteCloser
@@ -315,7 +315,7 @@ func (f *sftpClient) names(p string) ([]string, error) {
 			if b, err = skipAttrs(b); err != nil {
 				return nil, err
 			}
-			if s := string(name); s != "." && s != ".." && !strings.HasPrefix(s, ".") {
+			if s := string(name); !strings.HasPrefix(s, ".") {
 				out = append(out, s)
 			}
 		}

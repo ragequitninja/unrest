@@ -45,7 +45,7 @@ func TestQueueOrder(t *testing.T) {
 	if got := jobsOf(w.r.ListRuns()); !slices.Equal(got, []string{"backup:" + a, "backup:" + b, "copy:" + c}) {
 		t.Errorf("queue %v", got)
 	}
-	if _, err := w.r.RunBackups([]string{"nope"}, true); refuse.Status(err) != 404 {
+	if _, err := w.r.RunBackups([]string{"nope"}, true); refuse.Problem(err).Status != 404 {
 		t.Errorf("%v", err)
 	}
 	empty := w.backup("Nothing", usb, jobs.BackupInput{})
@@ -87,10 +87,10 @@ func TestStopAndDequeue(t *testing.T) {
 	if len(w.r.ListRuns()) != 0 {
 		t.Errorf("C still queued %+v", w.r.ListRuns())
 	}
-	if _, err := w.r.Details(rc[0].ID); refuse.Status(err) != 404 {
+	if _, err := w.r.Details(rc[0].ID); refuse.Problem(err).Status != 404 {
 		t.Errorf("C kept: %v", err)
 	}
-	if err := w.r.StopRun(ra[0].ID); refuse.Status(err) != 409 {
+	if err := w.r.StopRun(ra[0].ID); refuse.Problem(err).Status != 409 {
 		t.Errorf("stopping a finished one: %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestOff(t *testing.T) {
 			return err
 		}(),
 	} {
-		if refuse.Status(err) != 409 || refuse.Words(err) != "The array is stopped." {
+		if refuse.Problem(err).Status != 409 || refuse.Words(err) != "The array is stopped." {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -354,7 +354,7 @@ func TestActivity(t *testing.T) {
 		t.Errorf("job %v", jobsOf(j.Runs))
 	}
 	for _, q := range []Query{{Kind: "films"}, {Limit: 101}, {Before: "yesterday"}} {
-		if _, err := w.r.Activity(q); refuse.Status(err) != 400 {
+		if _, err := w.r.Activity(q); refuse.Problem(err).Status != 400 {
 			t.Errorf("%+v: %v", q, err)
 		}
 	}

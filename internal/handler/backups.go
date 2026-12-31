@@ -7,7 +7,6 @@ import (
 	"github.com/ragequitninja/unrest/internal/jobs"
 )
 
-// Backups is what the backup operations call; package jobs fills it in.
 type Backups interface {
 	ShowBackups() []jobs.BackupView
 	ShowBackup(id string) (jobs.BackupView, error)

@@ -32,7 +32,7 @@ func TestNewWithoutDetail(t *testing.T) {
 }
 
 func TestFrom(t *testing.T) {
-	err := fmt.Errorf("format disk: %w", Errorf(http.StatusConflict, "disk-busy", "sda is mounted"))
+	err := fmt.Errorf("format disk: %w", NewError(http.StatusConflict, "disk-busy", "sda is mounted"))
 	p, ok := From(err)
 	if !ok || p.Status != http.StatusConflict || p.Type != TypePrefix+"disk-busy" {
 		t.Errorf("From = %+v, %v", p, ok)
