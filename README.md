@@ -78,7 +78,7 @@ packaging/test/run.sh /tmp/webgui 7.4.1 8.4
 
 ## Releasing
 
-1. Fill in `packaging/product.env`, `ca_profile.xml` and `plugins/`. A release refuses to build with the placeholders.
+1. Fill in `packaging/product.env`. A release refuses to build with the placeholders.
 2. Add the version to the top of `packaging/CHANGES.md`.
 3. Push a tag that is the date, `2026.12.30`, with a letter for a second one that day, `2026.12.30a`.
 
